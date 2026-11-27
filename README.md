@@ -7,14 +7,13 @@
 [![CI & EGO Bundle Verification](https://github.com/studio2201/coral/actions/workflows/ci.yml/badge.svg)](https://github.com/studio2201/coral/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/studio2201/coral)](https://github.com/studio2201/coral/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Sponsor: Tuition, Not Coffee](https://img.shields.io/badge/Sponsor-Tuition%2C%20Not%20Coffee%20%F0%9F%8E%93-2ec27e)](https://ubermetroid.github.io/tuition-not-coffee)
 [![Star on GitHub](https://img.shields.io/github/stars/studio2201/coral?style=social)](https://github.com/studio2201/coral)
 
 **Coral** (`coral@studio2201.github.io`) is a fast, zero-subprocess, Wayland-native **Alphabetical Application Grid & Smart Auto-Folder Organizer** for **GNOME Shell 45–50**. It keeps your GNOME Overview App Grid and every App Folder in crisp alphabetical order, automatically groups loose applications into labeled category folders whenever your icons would spill onto an overflow page, and adds Kelp/Reef accent borders to open App Folder popups.
 
 Derived from [Alphabetical App Grid](https://github.com/stuarthayhurst/alphabetical-grid-extension) (`AlphabeticalAppGrid@stuarthayhurst` by Stuart Hayhurst) — hardened against module-scope compositor access (`Main.overview._overview._controls`), upgraded with **Smart Auto-Group Overflow Prevention**, pinned-favorites grid display, and App Folder accent styling, and engineered under the same strict [`AGENTS.md`](AGENTS.md) Page Rule and EGO standards as [**Kelp**](https://github.com/studio2201/kelp), [**Reef**](https://github.com/studio2201/reef), and [**Shoal**](https://github.com/studio2201/shoal). Official project artwork is archived in [`brand/`](brand/) (`icon-512.png`, `icon-256.png`, `icon-160.png`, `favicon-64.png`).
 
-> 🎓 **Support Coral — [Tuition, Not Coffee — Help send my daughter to college](https://ubermetroid.github.io/tuition-not-coffee)** · 🌐 [**Project Website (`studio2201.github.io/coral`)**](https://studio2201.github.io/coral/) · ⭐ [**Star studio2201/coral on GitHub**](https://github.com/studio2201/coral)
+> 🌐 [**Project Website (`studio2201.github.io/coral`)**](https://studio2201.github.io/coral/) · 🧪 [**Studio 2201 Lab (`studio2201.com/lab`)**](https://studio2201.com/lab) · ⭐ [**Star studio2201/coral on GitHub**](https://github.com/studio2201/coral)
 
 ---
 
@@ -83,12 +82,10 @@ pipx run shexli dist/coral@studio2201.github.io.shell-extension.zip
 
 ---
 
-## 🎓 Sponsor / Support — Tuition, Not Coffee
+## Links
 
-If Coral, Shoal, Reef, and Kelp improve your daily Linux workflow, please consider supporting development:
-
-- 🎓 **Sponsor / Donate**: [**Tuition, Not Coffee — Help send my daughter to college**](https://ubermetroid.github.io/tuition-not-coffee)
 - 🌐 **Project Website**: [**studio2201.github.io/coral**](https://studio2201.github.io/coral/)
+- 🧪 **Studio 2201 Lab**: [**studio2201.com/lab**](https://studio2201.com/lab)
 - ⭐ **Star on GitHub**: [**github.com/studio2201/coral**](https://github.com/studio2201/coral)
 
 ---
