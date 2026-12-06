@@ -7,8 +7,8 @@ import { MAX_FOLDERS, parse_desktop_categories, plan_overflow_grouping } from '.
 import { sort_desktop_ids_by_name } from '../../core/grid/grid_sorter.js';
 
 export const APP_FOLDERS_SCHEMA = 'org.gnome.desktop.app-folders';
-export const FOLDER_CHILD_SCHEMA = 'org.gnome.desktop.app-folders.folder';
-export const FOLDER_BASE_PATH = '/org/gnome/desktop/app-folders/folders/';
+const FOLDER_CHILD_SCHEMA = 'org.gnome.desktop.app-folders.folder';
+const FOLDER_BASE_PATH = '/org/gnome/desktop/app-folders/folders/';
 
 function open_folder_settings(folder_id, child_factory = null) {
     if (typeof child_factory === 'function') return child_factory(folder_id);
@@ -32,7 +32,7 @@ function read_folder_cats(child) {
     return [];
 }
 
-export function read_existing_folders(folder_settings, child_factory = null) {
+function read_existing_folders(folder_settings, child_factory = null) {
     if (!folder_settings) return [];
     const ids = folder_settings.get_strv('folder-children').slice(0, MAX_FOLDERS);
     const result = [];
