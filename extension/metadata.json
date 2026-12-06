@@ -5,15 +5,9 @@
     "url": "https://github.com/studio2201/coral",
     "settings-schema": "org.gnome.shell.extensions.coral",
     "gettext-domain": "coral@studio2201.github.io",
-    "version-name": "1.6.0",
+    "version-name": "1.7.0",
     "shell-version": [
-        "45",
-        "46",
-        "47",
-        "48",
-        "49",
-        "50",
         "51"
     ],
-    "version": 160
+    "version": 170
 }
