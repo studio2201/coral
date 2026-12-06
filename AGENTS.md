@@ -42,14 +42,14 @@ Coral (`coral@studio2201.github.io`) is built on four uncompromising engineering
 
 ### GNOME Shell Extension (`extension/` — 11 JS pages across 2 domain trees)
 - **Root Entrypoints**:
-  - [`extension/extension.js`](extension/extension.js): `CoralExtension extends Extension` EGO lifecycle entrypoint.
-  - [`extension/prefs.js`](extension/prefs.js): `CoralPreferences extends ExtensionPreferences` 3-tab GTK4 / Libadwaita preferences UI.
+  - [`extension/extension.js`](shell/extension.js): `CoralExtension extends Extension` EGO lifecycle entrypoint.
+  - [`extension/prefs.js`](shell/prefs.js): `CoralPreferences extends ExtensionPreferences` 3-tab GTK4 / Libadwaita preferences UI.
 - **App Grid, Smart Auto-Grouper & Folder Sorting Engine (`extension/grid/` — 5 pages)**:
-  - [`grid_manager.js`](extension/grid/grid_manager.js): Lifecycle coordinator, `InjectionManager` patching, Overview/AppSystem/GSettings signals, and named `[coral] reorder-grid` timer.
-  - [`grid_sorter.js`](extension/grid/grid_sorter.js): Pure alphabetical and folder-position comparators (`alphabetical_compare`, `compare_grid_items`, `sort_desktop_ids_by_name`).
-  - [`auto_grouper.js`](extension/grid/auto_grouper.js): Pure Freedesktop `.desktop` category classifier and greedy overflow-page prevention planner (`plan_overflow_grouping`).
-  - [`folder_sorter.js`](extension/grid/folder_sorter.js): `org.gnome.desktop.app-folders` synchronizer, alphabetical folder-content sorter, and `dissolve_coral_folders()` unpacker.
-  - [`grid_redisplay.js`](extension/grid/grid_redisplay.js): `AppDisplay` `_compareItems`, `_redisplay`, and `_loadApps` override implementations plus favorite-apps and reset-page-on-open handlers.
+  - [`grid_manager.js`](shell/grid/grid_manager.js): Lifecycle coordinator, `InjectionManager` patching, Overview/AppSystem/GSettings signals, and named `[coral] reorder-grid` timer.
+  - [`grid_sorter.js`](core/grid/grid_sorter.js): Pure alphabetical and folder-position comparators (`alphabetical_compare`, `compare_grid_items`, `sort_desktop_ids_by_name`).
+  - [`auto_grouper.js`](core/grid/auto_grouper.js): Pure Freedesktop `.desktop` category classifier and greedy overflow-page prevention planner (`plan_overflow_grouping`).
+  - [`folder_sorter.js`](shell/grid/folder_sorter.js): `org.gnome.desktop.app-folders` synchronizer, alphabetical folder-content sorter, and `dissolve_coral_folders()` unpacker.
+  - [`grid_redisplay.js`](shell/grid/grid_redisplay.js): `AppDisplay` `_compareItems`, `_redisplay`, and `_loadApps` override implementations plus favorite-apps and reset-page-on-open handlers.
 - **UI, Folder Styling & Settings (`extension/ui/` — 4 JS pages + stylesheet)**:
-  - [`folder_style.js`](extension/ui/folder_style.js), `stylesheet.css`
-  - `settings/`: [`color.js`](extension/ui/settings/color.js), [`gsettings.js`](extension/ui/settings/gsettings.js), [`prefs_pages.js`](extension/ui/settings/prefs_pages.js)
+  - [`folder_style.js`](core/ui/folder_style.js), `stylesheet.css`
+  - `settings/`: [`color.js`](shell/ui/settings/color.js), [`gsettings.js`](core/ui/settings/gsettings.js), [`prefs_pages.js`](shell/ui/settings/prefs_pages.js)
