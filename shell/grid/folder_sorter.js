@@ -77,17 +77,7 @@ function reset_folder_keys(child) {
     } catch (_e) { /* ignore */ }
 }
 
-export function apply_auto_grouping_if_needed(
-    folder_settings,
-    app_system,
-    favorite_ids_set,
-    page_capacity,
-    mode = 'overflow-only',
-    child_factory = null,
-) {
-    if (!folder_settings || !app_system) return false;
-    const folders = read_existing_folders(folder_settings, child_factory);
-    const installed = app_system.get_installed ? app_system.get_installed() : [];
+function refresh_folder_state(folders, app_system, installed) {
     const folder_apps_set = new Set();
     const folder_cats_set = new Set();
     for (let i = 0; i < folders.length; i += 1) {
@@ -101,7 +91,10 @@ export function apply_auto_grouping_if_needed(
         folders[i].categories = f_cats;
         for (let j = 0; j < f_cats.length; j += 1) folder_cats_set.add(f_cats[j]);
     }
+    return { folder_apps_set, folder_cats_set };
+}
 
+function collect_loose_apps(installed, folder_apps_set, folder_cats_set, favorite_ids_set) {
     const loose_apps = [];
     for (let i = 0; i < installed.length; i += 1) {
         const info = installed[i];
@@ -120,6 +113,49 @@ export function apply_auto_grouping_if_needed(
         if (tokens.some((t) => folder_cats_set.has(t))) continue;
         loose_apps.push({ id, name: info.get_name() || id, categories });
     }
+    return loose_apps;
+}
+
+function write_folder_assignment(child, assignment, app_system, is_new_child) {
+    if (typeof child.delay === 'function') child.delay();
+    let child_dirty = false;
+    if (is_new_child || child.get_string('name').trim().length === 0) {
+        if (child.is_writable('name')) {
+            child.set_string('name', assignment.folder_name);
+            child_dirty = true;
+        }
+        if (child.is_writable('translate')) {
+            child.set_boolean('translate', false);
+            child_dirty = true;
+        }
+    }
+    const existing_apps = child.get_strv('apps');
+    const merged = existing_apps.filter((id) => app_system.lookup_app(id) !== null);
+    for (let j = 0; j < assignment.added_app_ids.length; j += 1) {
+        const app_id = assignment.added_app_ids[j];
+        if (!merged.includes(app_id)) merged.push(app_id);
+    }
+    if (!arrays_equal(existing_apps, merged) && child.is_writable('apps')) {
+        child.set_value('apps', new GLib.Variant('as', merged));
+        child_dirty = true;
+    }
+    if (typeof child.apply === 'function') child.apply();
+    return child_dirty;
+}
+
+export function apply_auto_grouping_if_needed(
+    folder_settings,
+    app_system,
+    favorite_ids_set,
+    page_capacity,
+    mode = 'overflow-only',
+    child_factory = null,
+) {
+    if (!folder_settings || !app_system) return false;
+    const folders = read_existing_folders(folder_settings, child_factory);
+    const installed = app_system.get_installed ? app_system.get_installed() : [];
+    const { folder_apps_set, folder_cats_set } = refresh_folder_state(folders, app_system, installed);
+    const loose_apps = collect_loose_apps(installed, folder_apps_set, folder_cats_set, favorite_ids_set);
 
     const plan = plan_overflow_grouping(loose_apps, folders, page_capacity, mode);
     if (!plan.triggered || plan.assignments.length === 0) return false;
@@ -129,36 +165,13 @@ export function apply_auto_grouping_if_needed(
     let changed = false;
 
     for (let i = 0; i < plan.assignments.length; i += 1) {
-        const a = plan.assignments[i];
-        const child = open_folder_settings(a.folder_id, child_factory);
-        if (typeof child.delay === 'function') child.delay();
-        let child_dirty = false;
-        const is_new_child = !next_children.includes(a.folder_id);
+        const assignment = plan.assignments[i];
+        const child = open_folder_settings(assignment.folder_id, child_factory);
+        const is_new_child = !next_children.includes(assignment.folder_id);
         if (is_new_child) {
-            next_children.push(a.folder_id);
+            next_children.push(assignment.folder_id);
         }
-        if (is_new_child || child.get_string('name').trim().length === 0) {
-            if (child.is_writable('name')) {
-                child.set_string('name', a.folder_name);
-                child_dirty = true;
-            }
-            if (child.is_writable('translate')) {
-                child.set_boolean('translate', false);
-                child_dirty = true;
-            }
-        }
-        const existing_apps = child.get_strv('apps');
-        const merged = existing_apps.filter((id) => app_system.lookup_app(id) !== null);
-        for (let j = 0; j < a.added_app_ids.length; j += 1) {
-            const app_id = a.added_app_ids[j];
-            if (!merged.includes(app_id)) merged.push(app_id);
-        }
-        if (!arrays_equal(existing_apps, merged) && child.is_writable('apps')) {
-            child.set_value('apps', new GLib.Variant('as', merged));
-            child_dirty = true;
-        }
-        if (typeof child.apply === 'function') child.apply();
-        if (child_dirty) changed = true;
+        if (write_folder_assignment(child, assignment, app_system, is_new_child)) changed = true;
     }
 
     if (!arrays_equal(current_children, next_children) && folder_settings.is_writable('folder-children')) {

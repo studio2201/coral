@@ -10,6 +10,11 @@ const DECODER = new TextDecoder('utf-8');
 const REPO_ROOT = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_path();
 const BANNED_STEMS = new Set(['util',
     'utils', 'lib', 'helper', 'helpers', 'common', 'misc', 'shared', 'base', 'core', 'types', 'mod']);
+const EXPECTED_PAGE_COUNT = 16;
+const PAGE_MODULES = [
+    'shell/ui/settings/prefs_pages.js', 'shell/ui/settings/folder_page.js',
+    'shell/ui/settings/about_page.js', 'shell/ui/settings/grid_page.js',
+];
 const CODE_ROOTS = ['core', 'shell'].map((name) => GLib.build_filenamev([REPO_ROOT, name]));
 const is_code = (file) => CODE_ROOTS.some((root) => file.startsWith(root + '/'));
 function assert(cond, msg) { if (!cond) throw new Error(`Verification failed: ${msg}`); }
@@ -34,7 +39,9 @@ function walk_repo(dir_path, js_files, dirs) {
 }
 
 function verify_page_rules_and_lint(js_files, dirs) {
-    assert(js_files.length <= 32, `expected 12 .js files, found ${js_files.length}`);
+    assert(js_files.length === EXPECTED_PAGE_COUNT,
+        `expected ${EXPECTED_PAGE_COUNT} .js pages, found ${js_files.length}`);
+    assert(js_files.length <= 32, `page budget exceeded: ${js_files.length} .js pages (max 32)`);
     const legacy = ['imports.gi',
         'imports.ui',
         'imports.misc', 'ExtensionUtils', 'Meta.LaterType', 'Clutter.Container', 'add_actor', 'remove_actor', 'new String('];
@@ -86,7 +93,8 @@ function verify_boundaries_and_invariants() {
     const shared = [
         'shell/prefs.js', 'core/grid/grid_sorter.js', 'core/grid/auto_grouper.js', 'shell/grid/folder_sorter.js',
         'core/ui/folder_style.js',
-            'core/ui/settings/gsettings.js', 'shell/ui/settings/color.js', 'shell/ui/settings/prefs_pages.js',
+        'core/ui/settings/gsettings.js', 'shell/ui/settings/color.js', 'shell/ui/settings/prefs_pages.js',
+        'shell/ui/settings/folder_page.js', 'shell/ui/settings/about_page.js', 'shell/ui/settings/grid_page.js',
     ];
     const compositor_only = ['gi://Meta', 'gi://Clutter', 'gi://St', 'gi://Shell', 'resource:///org/gnome/shell/'];
     for (const rel of shared) {
@@ -100,6 +108,7 @@ function verify_boundaries_and_invariants() {
         'shell/extension.js', 'shell/prefs.js', 'shell/ui/settings/prefs_pages.js', 'shell/grid/grid_manager.js',
         'core/grid/grid_sorter.js', 'core/grid/auto_grouper.js', 'shell/grid/folder_sorter.js',
         'shell/grid/grid_redisplay.js', 'metadata.json', 'shell/schemas/org.gnome.shell.extensions.coral.gschema.xml',
+        'shell/ui/settings/folder_page.js', 'shell/ui/settings/about_page.js', 'shell/ui/settings/grid_page.js',
     ];
     const combined = check_files.map((rel) => read_text(GLib.build_filenamev([REPO_ROOT, rel]))).join('\n');
     const reqs = [
@@ -113,11 +122,19 @@ function verify_boundaries_and_invariants() {
         'name="auto-group-overflow"', 'name="folder-order-position"', '1.5.1',
         '"name": "Studio 2201: Coral (App Grid)"', 'Sync Color Across Suite', 'sync_color_across_suite',
         'this.unload_theme()', 'load_stylesheet(file)', 'Support &amp; Community',
+        'build_folder_styling_page', 'build_about_page', 'build_grid_and_autogroups_page',
     ];
     for (const req of reqs) assert(combined.includes(req), `Missing invariant: ${req}`);
     assert(!combined.includes('Rust installer') && !combined.includes('cargo install'), 'No Rust CLI reference');
-    const prefs_pages = read_text(GLib.build_filenamev([REPO_ROOT, 'shell/ui/settings/prefs_pages.js']));
-    assert(!/new Gtk\.Label\(\{[^}]*&amp;/s.test(prefs_pages), 'Gtk.Label must not contain raw &amp; without use_markup');
+    for (const rel of PAGE_MODULES) {
+        const source = read_text(GLib.build_filenamev([REPO_ROOT, rel]));
+        assert(!/new Gtk\.Label\(\{[^}]*&amp;/s.test(source),
+            `Gtk.Label must not contain raw &amp; without use_markup: ${rel}`);
+    }
+    const prefs_entry = read_text(GLib.build_filenamev([REPO_ROOT, 'shell/prefs.js']));
+    for (const rel of ['about_page.js', 'folder_page.js', 'grid_page.js']) {
+        assert(prefs_entry.includes(rel), `shell/prefs.js must wire the ${rel} preferences module`);
+    }
 }
 
 
