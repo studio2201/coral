@@ -4,8 +4,8 @@
 import Shell from 'gi://Shell';
 import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
-import { apply_folder_dialog_style } from '../ui/folder_style.js';
-import { MAX_COMPARISON_FOLDERS, compare_grid_items } from './grid_sorter.js';
+import { apply_folder_dialog_style } from '../../core/ui/folder_style.js';
+import { MAX_COMPARISON_FOLDERS, compare_grid_items } from '../../core/grid/grid_sorter.js';
 
 export function build_compare_items_override(settings, folder_settings) {
     return function coral_compare_items(item_a, item_b) {

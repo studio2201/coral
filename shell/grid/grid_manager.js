@@ -9,8 +9,8 @@ import { InjectionManager } from 'resource:///org/gnome/shell/extensions/extensi
 import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as OverviewControls from 'resource:///org/gnome/shell/ui/overviewControls.js';
-import { apply_folder_dialog_style, clear_folder_dialog_style } from '../ui/folder_style.js';
-import { ExtensionSettings } from '../ui/settings/gsettings.js';
+import { apply_folder_dialog_style, clear_folder_dialog_style } from '../../core/ui/folder_style.js';
+import { ExtensionSettings } from '../../core/ui/settings/gsettings.js';
 import {
     APP_FOLDERS_SCHEMA, apply_auto_grouping_if_needed, sort_all_folders,
 } from './folder_sorter.js';

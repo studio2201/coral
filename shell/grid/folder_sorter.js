@@ -3,8 +3,8 @@
 
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
-import { MAX_FOLDERS, parse_desktop_categories, plan_overflow_grouping } from './auto_grouper.js';
-import { sort_desktop_ids_by_name } from './grid_sorter.js';
+import { MAX_FOLDERS, parse_desktop_categories, plan_overflow_grouping } from '../../core/grid/auto_grouper.js';
+import { sort_desktop_ids_by_name } from '../../core/grid/grid_sorter.js';
 
 export const APP_FOLDERS_SCHEMA = 'org.gnome.desktop.app-folders';
 export const FOLDER_CHILD_SCHEMA = 'org.gnome.desktop.app-folders.folder';

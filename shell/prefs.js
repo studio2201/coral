@@ -5,7 +5,7 @@ import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import { dissolve_coral_folders } from './grid/folder_sorter.js';
-import { AUTO_GROUP_MODES, ExtensionSettings, FOLDER_POSITIONS } from './ui/settings/gsettings.js';
+import { AUTO_GROUP_MODES, ExtensionSettings, FOLDER_POSITIONS } from '../core/ui/settings/gsettings.js';
 import {
     build_about_page, build_folder_styling_page, make_combo_row, make_spin_row, make_switch_row,
 } from './ui/settings/prefs_pages.js';

@@ -5,7 +5,7 @@ import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
-import { CATEGORY_BUCKETS } from '../../grid/auto_grouper.js';
+import { CATEGORY_BUCKETS } from '../../../core/grid/auto_grouper.js';
 import { format_rgba, parse_rgba, sync_color_across_suite } from './color.js';
 
 export const BORDER_PRESETS = Object.freeze([

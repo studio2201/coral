@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Pure inline CSS builder for GNOME Shell App Folder popup dialog accent borders.
 
-import { format_rgba, parse_rgba } from './settings/color.js';
+import { format_rgba, parse_rgba } from '../../shell/ui/settings/color.js';
 
 export function build_folder_dialog_css(show_border, border_width, border_radius, border_color_rgba) {
     const r = Math.max(0, Math.min(36, Math.round(Number(border_radius) || 0)));
