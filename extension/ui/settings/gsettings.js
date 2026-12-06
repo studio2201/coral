@@ -7,7 +7,8 @@ export const FOLDER_POSITIONS = Object.freeze(['alphabetical', 'start', 'end']);
 export const AUTO_GROUP_MODES = Object.freeze(['overflow-only', 'all-categories']);
 
 const SCHEMA_SPEC = Object.freeze({
-    folder_order_position: Object.freeze({ key: 'folder-order-position', type: 'enum', values: FOLDER_POSITIONS, def: 'alphabetical' }),
+    folder_order_position: Object.freeze({ key: 'folder-order-position',
+        type: 'enum', values: FOLDER_POSITIONS, def: 'alphabetical' }),
     sort_folder_contents: Object.freeze({ key: 'sort-folder-contents', type: 'bool', def: true }),
     auto_group_overflow: Object.freeze({ key: 'auto-group-overflow', type: 'bool', def: true }),
     auto_group_mode: Object.freeze({ key: 'auto-group-mode', type: 'enum', values: AUTO_GROUP_MODES, def: 'overflow-only' }),
