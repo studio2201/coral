@@ -82,7 +82,7 @@ function verify_page_rules_and_lint(js_files, dirs) {
     }
 }
 
-function verify_process_boundaries_and_invariants() {
+function verify_boundaries_and_invariants() {
     const shared = [
         'shell/prefs.js', 'core/grid/grid_sorter.js', 'core/grid/auto_grouper.js', 'shell/grid/folder_sorter.js',
         'core/ui/folder_style.js',
@@ -152,6 +152,6 @@ function verify_installed_layout() {
 const js_files = [], dirs = [];
 walk_repo(REPO_ROOT, js_files, dirs);
 verify_page_rules_and_lint(js_files, dirs);
-verify_process_boundaries_and_invariants();
+verify_boundaries_and_invariants();
 verify_installed_layout();
 print(`OK: verified ${js_files.length} JS pages across ${dirs.length} directories against the shape ladder.`);
