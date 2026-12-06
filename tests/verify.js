@@ -104,7 +104,7 @@ function verify_process_boundaries_and_invariants() {
         'https://ubermetroid.github.io/tuition-not-coffee',
         'Derived from Alphabetical App Grid by Stuart Hayhurst',
         '[coral] reorder-grid', 'this._injection_manager?.clear()', 'dissolve_coral_folders',
-        '"45"', '"50"', '"settings-schema": "org.gnome.shell.extensions.coral"',
+        '"51"', '"settings-schema": "org.gnome.shell.extensions.coral"',
         'name="auto-group-overflow"', 'name="folder-order-position"', '1.5.1',
         '"name": "Studio 2201: Coral (App Grid)"', 'Sync Color Across Suite', 'sync_color_across_suite',
         'this.unload_theme()', 'load_stylesheet(file)', 'Support &amp; Community',

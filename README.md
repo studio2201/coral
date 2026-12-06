@@ -9,7 +9,7 @@
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Star on GitHub](https://img.shields.io/github/stars/studio2201/coral?style=social)](https://github.com/studio2201/coral)
 
-**Coral** (`coral@studio2201.github.io`) is a fast, zero-subprocess, Wayland-native **Alphabetical Application Grid & Smart Auto-Folder Organizer** for **GNOME Shell 45–50**. It keeps your GNOME Overview App Grid and every App Folder in crisp alphabetical order, automatically groups loose applications into labeled category folders whenever your icons would spill onto an overflow page, and adds Kelp/Reef accent borders to open App Folder popups.
+**Coral** (`coral@studio2201.github.io`) is a fast, zero-subprocess, Wayland-native **Alphabetical Application Grid & Smart Auto-Folder Organizer** for **GNOME Shell 51**. It keeps your GNOME Overview App Grid and every App Folder in crisp alphabetical order, automatically groups loose applications into labeled category folders whenever your icons would spill onto an overflow page, and adds Kelp/Reef accent borders to open App Folder popups.
 
 Derived from [Alphabetical App Grid](https://github.com/stuarthayhurst/alphabetical-grid-extension) (`AlphabeticalAppGrid@stuarthayhurst` by Stuart Hayhurst) — hardened against module-scope compositor access (`Main.overview._overview._controls`), upgraded with **Smart Auto-Group Overflow Prevention**, pinned-favorites grid display, and App Folder accent styling, and engineered under the same strict [`AGENTS.md`](AGENTS.md) Page Rule and EGO standards as [**Kelp**](https://github.com/studio2201/kelp), [**Reef**](https://github.com/studio2201/reef), and [**Shoal**](https://github.com/studio2201/shoal). Official project artwork is archived in [`brand/`](brand/) (`icon-512.png`, `icon-256.png`, `icon-160.png`, `favicon-64.png`).
 
@@ -58,7 +58,7 @@ gnome-extensions prefs coral@studio2201.github.io
 
 ## Multi-Distro & `systemd` Integration
 
-Coral works out of the box across **GNOME Shell 45, 46, 47, 48, 49, and 50** on **Fedora, Debian, Ubuntu, Arch Linux, openSUSE, and NixOS**:
+Coral works out of the box across **GNOME Shell 51** on **Fedora, Debian, Ubuntu, Arch Linux, openSUSE, and NixOS**:
 
 - **`systemd-logind` Lock & Suspend Lifecycle**: Cleanly restores `AppDisplay.AppDisplay.prototype` via `InjectionManager.clear()`, coalesces rapid grid updates while canceling any pending `[coral] reorder-grid` timer on teardown, disconnects all `connectObject` listeners, releases owned references, and unloads the folder-dialog stylesheet on screen lock or disable.
 - **Universal `.desktop` Category & User `excluded-apps` Support**: Uses `Shell.AppSystem.get_default()`, `GioUnix.DesktopAppInfo.get_categories()`, and `org.gnome.desktop.app-folders` (including user `excluded-apps` respect) so native packages (`.rpm`, `.deb`, `pacman`), Flatpaks, Snaps, Steam games, and AppImages sort and auto-group identically across all distributions.
