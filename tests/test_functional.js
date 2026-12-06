@@ -125,7 +125,8 @@ async function verify_behavioral_and_gtk_suite() {
     children_ids = ['coral-games', 'uuid-games', 'ghost-docs', 'YaST'];
     assert(apply_auto_grouping_if_needed(mock_fs,
         mock_sys,
-        new Set(), 12, 'overflow-only', mk_child) && !mk_child('coral-games').get_strv('apps').includes('g-0.desktop'), 'excluded');
+        new Set(),
+            12, 'overflow-only', mk_child) && !mk_child('coral-games').get_strv('apps').includes('g-0.desktop'), 'excluded');
     assert(sort_all_folders(mock_fs,
         mock_sys, false, mk_child) && !mk_child('uuid-games').get_strv('apps').includes('stale.desktop'), 'prune stale');
     assert(!children_ids.includes('ghost-docs') &&
