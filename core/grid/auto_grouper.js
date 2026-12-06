@@ -124,15 +124,7 @@ function find_existing_folder_for_bucket(bucket, existing_folders) {
     return null;
 }
 
-export function plan_overflow_grouping(
-    loose_apps,
-    existing_folders = [],
-    page_capacity = 24,
-    mode = 'overflow-only',
-) {
-    const safe_apps = Array.isArray(loose_apps) ? loose_apps.slice(0, MAX_GRID_APPS) : [];
-    const safe_folders = Array.isArray(existing_folders) ? existing_folders.slice(0, MAX_FOLDERS) : [];
-    const capacity = Math.max(12, Math.min(48, Math.round(Number(page_capacity) || 24)));
+function dedupe_unique_apps(safe_apps) {
     const unique_apps = [];
     const seen_app_ids = new Set();
     for (let i = 0; i < safe_apps.length; i += 1) {
@@ -141,21 +133,16 @@ export function plan_overflow_grouping(
         seen_app_ids.add(app.id);
         unique_apps.push(app);
     }
-    const active_folders = safe_folders.filter(
+    return unique_apps;
+}
+
+function select_active_folders(safe_folders) {
+    return safe_folders.filter(
         (f) => (Array.isArray(f?.apps) && f.apps.length > 0) || (Array.isArray(f?.categories) && f.categories.length > 0),
     );
-    let top_level_count = unique_apps.length + active_folders.length;
+}
 
-    if (mode !== 'all-categories' && top_level_count <= capacity) {
-        return {
-            triggered: false,
-            initial_top_level: top_level_count,
-            final_top_level: top_level_count,
-            page_capacity: capacity,
-            assignments: [],
-        };
-    }
-
+function group_apps_by_bucket(unique_apps) {
     const grouped_by_key = new Map();
     for (let i = 0; i < unique_apps.length; i += 1) {
         const app = unique_apps[i];
@@ -164,7 +151,10 @@ export function plan_overflow_grouping(
         if (!grouped_by_key.has(bucket.key)) grouped_by_key.set(bucket.key, { bucket, app_ids: [] });
         grouped_by_key.get(bucket.key).app_ids.push(app.id);
     }
+    return grouped_by_key;
+}
 
+function build_grouping_candidates(grouped_by_key, safe_folders, mode) {
     const candidates = [];
     for (const { bucket, app_ids } of grouped_by_key.values()) {
         const existing = find_existing_folder_for_bucket(bucket, safe_folders);
@@ -183,17 +173,23 @@ export function plan_overflow_grouping(
             candidates.push({ bucket, existing, existing_has_apps, app_ids, saved_slots });
         }
     }
+    return candidates;
+}
 
+function sort_candidates_by_savings(candidates) {
     candidates.sort((a, b) => {
         if (b.saved_slots !== a.saved_slots) return b.saved_slots - a.saved_slots;
         if (a.existing_has_apps !== b.existing_has_apps) return a.existing_has_apps ? -1 : 1;
         return b.app_ids.length - a.app_ids.length;
     });
+    return candidates;
+}
 
+function build_assignments(candidates, mode, capacity, top_level_count) {
     const assignments = [];
-    const initial_top_level = top_level_count;
+    let remaining = top_level_count;
     for (let i = 0; i < candidates.length; i += 1) {
-        if (mode !== 'all-categories' && top_level_count <= capacity) break;
+        if (mode !== 'all-categories' && remaining <= capacity) break;
         const c = candidates[i];
         assignments.push({
             folder_id: c.existing ? c.existing.id : c.bucket.coral_id,
@@ -203,14 +199,43 @@ export function plan_overflow_grouping(
             added_app_ids: c.app_ids,
             saved_slots: c.saved_slots,
         });
-        top_level_count -= c.saved_slots;
+        remaining -= c.saved_slots;
+    }
+    return { assignments, remaining };
+}
+
+export function plan_overflow_grouping(
+    loose_apps,
+    existing_folders = [],
+    page_capacity = 24,
+    mode = 'overflow-only',
+) {
+    const safe_apps = Array.isArray(loose_apps) ? loose_apps.slice(0, MAX_GRID_APPS) : [];
+    const safe_folders = Array.isArray(existing_folders) ? existing_folders.slice(0, MAX_FOLDERS) : [];
+    const capacity = Math.max(12, Math.min(48, Math.round(Number(page_capacity) || 24)));
+    const unique_apps = dedupe_unique_apps(safe_apps);
+    const active_folders = select_active_folders(safe_folders);
+    const top_level_count = unique_apps.length + active_folders.length;
+
+    if (mode !== 'all-categories' && top_level_count <= capacity) {
+        return {
+            triggered: false,
+            initial_top_level: top_level_count,
+            final_top_level: top_level_count,
+            page_capacity: capacity,
+            assignments: [],
+        };
     }
 
+    const grouped_by_key = group_apps_by_bucket(unique_apps);
+    const candidates = sort_candidates_by_savings(build_grouping_candidates(grouped_by_key, safe_folders, mode));
+    const planned = build_assignments(candidates, mode, capacity, top_level_count);
+
     return {
-        triggered: assignments.length > 0,
-        initial_top_level,
-        final_top_level: top_level_count,
+        triggered: planned.assignments.length > 0,
+        initial_top_level: top_level_count,
+        final_top_level: planned.remaining,
         page_capacity: capacity,
-        assignments,
+        assignments: planned.assignments,
     };
 }

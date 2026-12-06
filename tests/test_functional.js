@@ -12,13 +12,16 @@ import { build_folder_dialog_css } from '../core/ui/folder_style.js';
 import { SUITE_COLOR_TARGETS,
     format_rgba, is_dark_rgba, parse_rgba, sync_color_across_suite, text_color_for_css } from '../shell/ui/settings/color.js';
 import { AUTO_GROUP_MODES, ExtensionSettings, FOLDER_POSITIONS } from '../core/ui/settings/gsettings.js';
-import { BORDER_PRESETS, build_about_page, build_folder_styling_page } from '../shell/ui/settings/prefs_pages.js';
+import { BORDER_PRESETS } from '../shell/ui/settings/prefs_pages.js';
+import { build_about_page } from '../shell/ui/settings/about_page.js';
+import { build_folder_styling_page } from '../shell/ui/settings/folder_page.js';
 const DECODER = new TextDecoder('utf-8');
 const REPO_ROOT = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_path();
 const CODE_ROOTS = ['core', 'shell'].map((name) => GLib.build_filenamev([REPO_ROOT, name]));
 const is_code = (file) => CODE_ROOTS.some((root) => file.startsWith(root + '/'));
 function assert(cond, msg) { if (!cond) throw new Error(`Verification failed: ${msg}`); }
-async function verify_behavioral_and_gtk_suite() {
+
+function create_test_workspace() {
     const tmp_dir = GLib.dir_make_tmp('coral-verify-XXXXXX');
     const schema_xml = 'org.gnome.shell.extensions.coral.gschema.xml';
     const dst_xml = Gio.File.new_for_path(GLib.build_filenamev([tmp_dir, schema_xml]));
@@ -29,7 +32,7 @@ async function verify_behavioral_and_gtk_suite() {
     const mem_backend = Gio.memory_settings_backend_new();
     const ext_settings = new Gio.Settings({ settings_schema: src.lookup('org.gnome.shell.extensions.coral',
         true), backend: mem_backend });
-    const s = new ExtensionSettings(ext_settings);
+    const settings = new ExtensionSettings(ext_settings);
     const suite_dir = GLib.build_filenamev([tmp_dir, 'coral@studio2201.github.io', 'schemas']);
     GLib.mkdir_with_parents(suite_dir, 0o755);
     const suite_comp = Gio.File.new_for_path(GLib.build_filenamev([suite_dir, 'gschemas.compiled']));
@@ -37,15 +40,20 @@ async function verify_behavioral_and_gtk_suite() {
         'gschemas.compiled'])).copy(suite_comp, Gio.FileCopyFlags.OVERWRITE, null, null);
     assert(SUITE_COLOR_TARGETS.length === 5 &&
         sync_color_across_suite('#6ad7e1',
-        tmp_dir, mem_backend) === 1 && s.border_color_rgba() === 'rgba(106, 215, 225, 1)', 'suite sync');
-    s.reset_defaults();
+        tmp_dir, mem_backend) === 1 && settings.border_color_rgba() === 'rgba(106, 215, 225, 1)', 'suite sync');
+    settings.reset_defaults();
+    return { tmp_dir, ext_settings, settings, suite_dir, suite_comp, dst_xml };
+}
 
+function verify_settings_defaults(s) {
     assert(s.folder_order_position() === 'alphabetical' && s.sort_folder_contents() && s.auto_group_overflow(), 'defs');
     assert(s.auto_group_mode() === 'overflow-only' && s.max_items_per_page() === 24 && !s.reverse_order(), 'grid defs');
     assert(!s.show_favorite_apps() && s.reset_page_on_open() && s.show_folder_border(), 'border defs');
     assert(FOLDER_POSITIONS.length === 3 && AUTO_GROUP_MODES.length === 2 && BORDER_PRESETS.length === 4, 'enums');
     assert(MAX_GRID_APPS === 512 && MAX_FOLDERS === 64 && CATEGORY_BUCKETS.length === 9, 'constants');
+}
 
+function verify_settings_clamping(s) {
     s.set_folder_order_position('start'); assert(s.folder_order_position() === 'start', 'folder pos start');
     s.set_folder_order_position('invalid'); assert(s.folder_order_position() === 'alphabetical', 'folder pos fallback');
     s.set_max_items_per_page(99); assert(s.max_items_per_page() === 48, 'clamp max items per page');
@@ -59,6 +67,9 @@ async function verify_behavioral_and_gtk_suite() {
     assert(build_folder_dialog_css(false, 2, 24, 'rgb(255,0,0)') === 'border-radius: 24px;', 'disabled border css');
     s.reset_defaults();
     assert(s.max_items_per_page() === 24 && format_rgba(parse_rgba(s.border_color_rgba())) === 'rgba(255, 0, 0, 1)', 'rst');
+}
+
+function verify_grid_comparators() {
     assert(alphabetical_compare('Alacritty',
         'Firefox', false) < 0 && alphabetical_compare('Alacritty', 'Firefox', true) > 0, 'cmp');
     const folder_item = { id: 'Games', name: 'Games' }, app_item = { id: 'alacritty.desktop', name: 'Alacritty' };
@@ -67,11 +78,15 @@ async function verify_behavioral_and_gtk_suite() {
     assert(compare_grid_items(folder_item, app_item, 'alphabetical', ['Games'], false) > 0, 'folder alphabetical');
     const sorted_ids = sort_desktop_ids_by_name(['z.desktop', 'a.desktop'], (id) => (id === 'a.desktop' ? 'Alpha' : 'Zeta'));
     assert(sorted_ids[0] === 'a.desktop' && sorted_ids[1] === 'z.desktop', 'sort_desktop_ids_by_name');
+}
 
+function verify_category_classification() {
     assert(parse_desktop_categories('GNOME;GTK;Game;').includes('Game'), 'parse categories');
     assert(classify_app_category('Network;WebBrowser;')?.key === 'internet', 'classify internet');
     assert(classify_app_category('AudioVideo;Video;')?.key === 'media', 'classify media');
+}
 
+function verify_overflow_planner() {
     const small_loose = Array.from({ length: 18 }, (_, i) => ({ id: `app-${i}.desktop`, categories: 'Utility;' }));
     const existing_g = [{ id: 'Games', name: 'Games', apps: ['g1.desktop'] }];
     const no_overflow = plan_overflow_grouping([...small_loose, small_loose[0]], existing_g, 24, 'overflow-only');
@@ -88,8 +103,12 @@ async function verify_behavioral_and_gtk_suite() {
     const existing_f = [...existing_g, { id: 'Office', name: 'Office', apps: ['calc.desktop'] }];
     const plan = plan_overflow_grouping(overflow_loose, existing_f, 24, 'overflow-only');
     assert(plan.triggered && plan.initial_top_level === 30 && plan.final_top_level <= 24, 'overflow page prevented');
+}
 
-    const mem = new Map(), mk_child = (id) => {
+function create_folder_mocks() {
+    const mem = new Map();
+    const state = { children_ids: ['coral-games'] };
+    const mk_child = (id) => {
         if (!mem.has(id)) {
             const st = { name: '', translate: false, apps: [], 'excluded-apps': [], categories: [] };
             mem.set(id, {
@@ -100,9 +119,10 @@ async function verify_behavioral_and_gtk_suite() {
         }
         return mem.get(id);
     };
-    let children_ids = ['coral-games'];
-    const mock_fs = { get_strv: () => children_ids.slice(),
-        is_writable: () => true, set_strv: (_k, v) => { children_ids = v.slice(); } };
+    const mock_fs = {
+        get_strv: () => state.children_ids.slice(),
+        is_writable: () => true, set_strv: (_k, v) => { state.children_ids = v.slice(); },
+    };
     const mock_sys = {
         lookup_app: (id) => (id.startsWith('g-') ? { get_name: () => id } : null),
         get_installed: () => Array.from({ length: 15 }, (_, i) => ({
@@ -110,28 +130,35 @@ async function verify_behavioral_and_gtk_suite() {
             get_app_info: () => ({ should_show: () => true, get_categories: () => 'Game;' }),
         })),
     };
+    return { mk_child, mock_fs, mock_sys, state };
+}
+
+function verify_folder_synchronizer(mocks) {
+    const { mk_child, mock_fs, mock_sys, state } = mocks;
     assert(apply_auto_grouping_if_needed(mock_fs, mock_sys, new Set(), 12, 'overflow-only', mk_child), 'auto_group');
     assert(mk_child('coral-games').get_string('name') === 'Games', 'empty existing folder name repaired');
     assert(sort_all_folders(mock_fs,
         mock_sys, false, mk_child) && mk_child('coral-games').get_strv('apps')[0] === 'g-0.desktop', 'sort_all');
-    assert(dissolve_coral_folders(mock_fs, mk_child) === 1 && children_ids.length === 0, 'dissolve_coral_folders');
+    assert(dissolve_coral_folders(mock_fs, mk_child) === 1 && state.children_ids.length === 0, 'dissolve_coral_folders');
     mk_child('coral-games').set_value('excluded-apps', new GLib.Variant('as', ['g-0.desktop']));
     mk_child('uuid-games').set_value('apps', new GLib.Variant('as', ['stale.desktop', 'g-2.desktop']));
     mk_child('ghost-docs').set_value('apps', new GLib.Variant('as', ['uninstalled.desktop']));
     mk_child('YaST').set_value('categories', new GLib.Variant('as', ['X-SuSE-YaST']));
-    children_ids = ['YaST', 'ghost-docs'];
+    state.children_ids = ['YaST', 'ghost-docs'];
     assert(!apply_auto_grouping_if_needed(mock_fs,
         mock_sys, new Set(), 16, 'overflow-only', mk_child), 'inactive ghost no overflow');
-    children_ids = ['coral-games', 'uuid-games', 'ghost-docs', 'YaST'];
+    state.children_ids = ['coral-games', 'uuid-games', 'ghost-docs', 'YaST'];
     assert(apply_auto_grouping_if_needed(mock_fs,
         mock_sys,
         new Set(),
             12, 'overflow-only', mk_child) && !mk_child('coral-games').get_strv('apps').includes('g-0.desktop'), 'excluded');
     assert(sort_all_folders(mock_fs,
         mock_sys, false, mk_child) && !mk_child('uuid-games').get_strv('apps').includes('stale.desktop'), 'prune stale');
-    assert(!children_ids.includes('ghost-docs') &&
-        !children_ids.includes('YaST') && children_ids.includes('uuid-games'), 'ghost folders pruned');
+    assert(!state.children_ids.includes('ghost-docs') &&
+        !state.children_ids.includes('YaST') && state.children_ids.includes('uuid-games'), 'ghost folders pruned');
+}
 
+async function verify_gtk_pages(ext_settings, s) {
     try {
         const Gtk = (await import('gi://Gtk?version=4.0')).default, Adw = (await import('gi://Adw?version=1')).default;
         if (Gtk.init_check()) {
@@ -161,10 +188,26 @@ async function verify_behavioral_and_gtk_suite() {
             for (const [obj, sig] of signals) obj.disconnect(sig);
         }
     } catch (e) { if (String(e).includes('Verification failed')) throw e; }
-    const comp = Gio.File.new_for_path(GLib.build_filenamev([tmp_dir, 'gschemas.compiled']));
-    const s_root = Gio.File.new_for_path(GLib.build_filenamev([tmp_dir, 'coral@studio2201.github.io']));
-    for (const f of [suite_comp,
-        Gio.File.new_for_path(suite_dir), s_root, dst_xml, comp, Gio.File.new_for_path(tmp_dir)]) f.delete(null);
+}
+
+function cleanup_test_workspace(workspace) {
+    const comp = Gio.File.new_for_path(GLib.build_filenamev([workspace.tmp_dir, 'gschemas.compiled']));
+    const s_root = Gio.File.new_for_path(GLib.build_filenamev([workspace.tmp_dir, 'coral@studio2201.github.io']));
+    for (const f of [workspace.suite_comp,
+        Gio.File.new_for_path(workspace.suite_dir), s_root, workspace.dst_xml, comp,
+        Gio.File.new_for_path(workspace.tmp_dir)]) f.delete(null);
+}
+
+async function verify_behavioral_and_gtk_suite() {
+    const workspace = create_test_workspace();
+    verify_settings_defaults(workspace.settings);
+    verify_settings_clamping(workspace.settings);
+    verify_grid_comparators();
+    verify_category_classification();
+    verify_overflow_planner();
+    verify_folder_synchronizer(create_folder_mocks());
+    await verify_gtk_pages(workspace.ext_settings, workspace.settings);
+    cleanup_test_workspace(workspace);
 }
 
 await verify_behavioral_and_gtk_suite();

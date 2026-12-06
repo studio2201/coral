@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Libadwaita Folder Styling preferences page: App Folder popup accent borders and category reference.
+
+import Adw from 'gi://Adw';
+import Gdk from 'gi://Gdk';
+import Gtk from 'gi://Gtk';
+import { CATEGORY_BUCKETS } from '../../../core/grid/auto_grouper.js';
+import { format_rgba, parse_rgba, sync_color_across_suite } from './color.js';
+import { BORDER_PRESETS, make_combo_row, make_spin_row, make_switch_row } from './prefs_pages.js';
+
+function match_border_preset(color) {
+    return BORDER_PRESETS.findIndex(([, c]) => format_rgba(parse_rgba(c)) === color);
+}
+
+function build_border_switch_row(settings) {
+    return make_switch_row(
+        'Show App Folder Accent Border',
+        'Draw a high-contrast accent border ring around open App Folder popups',
+        settings.show_folder_border(),
+        (v) => settings.set_show_folder_border(v),
+    );
+}
+
+function build_color_row(settings) {
+    const color_row = new Adw.ActionRow({
+        title: 'Accent Border Color',
+        subtitle: 'Pick a custom RGBA color or select a 1-click Kelp &amp; Reef preset below',
+    });
+    const rgba = new Gdk.RGBA();
+    if (!rgba.parse(settings.border_color_rgba())) rgba.parse('rgb(255,0,0)');
+    const color_btn = new Gtk.ColorButton({ rgba, use_alpha: true, valign: Gtk.Align.CENTER });
+    color_btn.connect('color-set', () => settings.set_border_color_rgba(color_btn.get_rgba().to_string()));
+    color_row.add_suffix(color_btn);
+    color_row.activatable_widget = color_btn;
+    return [color_row, color_btn];
+}
+
+function build_preset_row(settings, color_btn) {
+    const preset_labels = [...BORDER_PRESETS.map(([label]) => label), 'Custom Color'];
+    const init_idx = match_border_preset(settings.border_color_rgba());
+    return make_combo_row(
+        'Quick Color Presets',
+        'One-click color presets matching Kelp active window borders and Reef dock styling',
+        preset_labels,
+        init_idx >= 0 ? init_idx : BORDER_PRESETS.length,
+        (idx) => {
+            if (idx >= 0 && idx < BORDER_PRESETS.length) {
+                const css_color = BORDER_PRESETS[idx][1];
+                settings.set_border_color_rgba(css_color);
+                const next_rgba = new Gdk.RGBA();
+                if (next_rgba.parse(css_color)) color_btn.set_rgba(next_rgba);
+            }
+        },
+    );
+}
+
+function build_sync_row(settings) {
+    const sync_row = new Adw.ActionRow({
+        title: 'Sync Color Across Suite',
+        subtitle: 'Apply this accent border color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed)',
+    });
+    const sync_btn = new Gtk.Button({ label: 'Sync Suite Color', valign: Gtk.Align.CENTER, css_classes: ['pill'] });
+    sync_btn.connect('clicked', () => {
+        const count = sync_color_across_suite(settings.border_color_rgba());
+        sync_btn.set_label(`Synced (${count})`);
+    });
+    sync_row.add_suffix(sync_btn);
+    sync_row.activatable_widget = sync_btn;
+    return sync_row;
+}
+
+function build_width_row(settings) {
+    return make_spin_row(
+        'Border Width (px)',
+        'Thickness of the App Folder popup border ring (0–8 px, default 2 px)',
+        settings.border_width(), 0, 8, 1,
+        (v) => settings.set_border_width(v),
+    );
+}
+
+function build_radius_row(settings) {
+    return make_spin_row(
+        'Border Corner Radius (px)',
+        'Corner rounding of the App Folder popup dialog (0–36 px, default 24 px)',
+        settings.border_radius(), 0, 36, 2,
+        (v) => settings.set_border_radius(v),
+    );
+}
+
+function build_category_reference_group() {
+    const cat_group = new Adw.PreferencesGroup({
+        title: 'Smart Auto-Group Category Reference',
+        description: 'Freedesktop .desktop categories mapped by Coral when preventing App Grid overflow pages',
+    });
+    for (let i = 0; i < CATEGORY_BUCKETS.length; i += 1) {
+        const b = CATEGORY_BUCKETS[i];
+        const safe_title = b.label.replace(/&/g, '&amp;');
+        const row = new Adw.ActionRow({
+            title: safe_title,
+            subtitle: `Matches: ${b.categories.slice(0, 5).join(', ')}`,
+        });
+        row.add_suffix(new Gtk.Label({
+            label: b.coral_id,
+            valign: Gtk.Align.CENTER,
+            css_classes: ['dim-label', 'monospace'],
+        }));
+        cat_group.add(row);
+    }
+    return cat_group;
+}
+
+function wire_style_sync(ext_settings, settings, signals, widgets) {
+    const { bdr_sw, color_btn, preset_combo, bw_spin, br_spin } = widgets;
+    const sync_style = () => {
+        if (bdr_sw.active !== settings.show_folder_border()) bdr_sw.active = settings.show_folder_border();
+        if (bw_spin.get_value_as_int() !== settings.border_width()) bw_spin.set_value(settings.border_width());
+        if (br_spin.get_value_as_int() !== settings.border_radius()) br_spin.set_value(settings.border_radius());
+        const next_color = settings.border_color_rgba();
+        const next_rgba = new Gdk.RGBA();
+        if (next_rgba.parse(next_color) && !color_btn.get_rgba().equal(next_rgba)) color_btn.set_rgba(next_rgba);
+        const next_idx = match_border_preset(next_color);
+        const target_idx = next_idx >= 0 ? next_idx : BORDER_PRESETS.length;
+        if (preset_combo.get_active() !== target_idx) preset_combo.set_active(target_idx);
+    };
+    for (const k of ['show-folder-border', 'border-width', 'border-radius', 'border-color-rgba']) {
+        if (ext_settings.settings_schema?.has_key(k)) {
+            signals.push([ext_settings, ext_settings.connect(`changed::${k}`, sync_style)]);
+        }
+    }
+}
+
+export function build_folder_styling_page(ext_settings, settings, signals) {
+    const page = new Adw.PreferencesPage({
+        title: 'Folder Styling',
+        icon_name: 'folder-symbolic',
+    });
+
+    const style_group = new Adw.PreferencesGroup({
+        title: 'App Folder Dialog Accent Border &amp; Presets',
+        description: 'Style open App Folder popups in the GNOME Overview to match Kelp windows and the Reef dock pill',
+    });
+
+    const [bdr_row, bdr_sw] = build_border_switch_row(settings);
+    const [color_row, color_btn] = build_color_row(settings);
+    const [preset_row, preset_combo] = build_preset_row(settings, color_btn);
+    const sync_row = build_sync_row(settings);
+    const [bw_row, bw_spin] = build_width_row(settings);
+    const [br_row, br_spin] = build_radius_row(settings);
+
+    for (const r of [bdr_row, color_row, preset_row, sync_row, bw_row, br_row]) style_group.add(r);
+    page.add(style_group);
+    page.add(build_category_reference_group());
+
+    wire_style_sync(ext_settings, settings, signals, { bdr_sw, color_btn, preset_combo, bw_spin, br_spin });
+    return page;
+}
