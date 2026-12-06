@@ -35,7 +35,7 @@ async function verify_behavioral_and_gtk_suite() {
     const suite_comp = Gio.File.new_for_path(GLib.build_filenamev([suite_dir, 'gschemas.compiled']));
     Gio.File.new_for_path(GLib.build_filenamev([tmp_dir,
         'gschemas.compiled'])).copy(suite_comp, Gio.FileCopyFlags.OVERWRITE, null, null);
-    assert(SUITE_COLOR_TARGETS.length === 6 &&
+    assert(SUITE_COLOR_TARGETS.length === 5 &&
         sync_color_across_suite('#6ad7e1',
         tmp_dir, mem_backend) === 1 && s.border_color_rgba() === 'rgba(106, 215, 225, 1)', 'suite sync');
     s.reset_defaults();
