@@ -25,7 +25,8 @@ export function build_load_apps_override(original_load_apps, settings) {
             return app_icons;
         }
         const app_sys = Shell.AppSystem.get_default();
-        const fav_mgr = this._appFavorites || (typeof AppFavorites.getAppFavorites === 'function' ? AppFavorites.getAppFavorites() : null);
+        const fav_mgr = this._appFavorites ||
+            (typeof AppFavorites.getAppFavorites === 'function' ? AppFavorites.getAppFavorites() : null);
         const favorites = fav_mgr && typeof fav_mgr.getFavorites === 'function' ? fav_mgr.getFavorites() : [];
         if (!Array.isArray(favorites) || favorites.length === 0) {
             return app_icons;
@@ -88,7 +89,8 @@ export function build_redisplay_override(settings, folder_settings = null) {
             const new_apps = this._loadApps().sort(this._compareItems.bind(this));
             const new_app_ids = new Set(new_apps.map((icon) => icon.id));
 
-            const added_apps = new Set(new_apps.filter((icon) => !current_apps.includes(icon) && !current_app_ids.has(icon.id)));
+            const added_apps = new Set(new_apps.filter((icon) => !current_apps.includes(icon) &&
+                !current_app_ids.has(icon.id)));
             const removed_apps = current_apps.filter((icon) => !new_apps.includes(icon) && !new_app_ids.has(icon.id));
 
             for (let i = 0; i < removed_apps.length; i += 1) {
