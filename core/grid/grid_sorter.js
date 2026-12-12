@@ -15,15 +15,12 @@ export function alphabetical_compare(name_a, name_b, reverse = false) {
 
 function resolve_item_id(item) {
     if (!item || typeof item !== 'object') return '';
-    if (typeof item.id === 'string' && item.id.length > 0) return item.id;
-    if (typeof item._id === 'string' && item._id.length > 0) return item._id;
-    return '';
+    return typeof item.id === 'string' && item.id.length > 0 ? item.id : '';
 }
 
 function resolve_item_name(item) {
     if (!item || typeof item !== 'object') return '';
     if (typeof item.name === 'string' && item.name.length > 0) return item.name;
-    if (typeof item._name === 'string' && item._name.length > 0) return item._name;
     return resolve_item_id(item);
 }
 

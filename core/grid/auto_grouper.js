@@ -52,7 +52,7 @@ function group_apps_by_bucket(unique_apps) {
     return grouped_by_key;
 }
 
-function build_grouping_candidates(grouped_by_key, safe_folders, mode) {
+function build_grouping_candidates(grouped_by_key, safe_folders) {
     const candidates = [];
     for (const { bucket, app_ids } of grouped_by_key.values()) {
         const existing = find_existing_folder_for_bucket(bucket, safe_folders);
@@ -66,11 +66,7 @@ function build_grouping_candidates(grouped_by_key, safe_folders, mode) {
             ),
         );
         const saved_slots = existing_has_apps ? eligible_ids.length : eligible_ids.length - 1;
-        if (mode === 'all-categories') {
-            if (existing_has_apps ? eligible_ids.length >= 1 : eligible_ids.length >= 2) {
-                candidates.push({ bucket, existing, existing_has_apps, app_ids: eligible_ids, saved_slots });
-            }
-        } else if (saved_slots >= 1) {
+        if (saved_slots >= 1) {
             candidates.push({ bucket, existing, existing_has_apps, app_ids: eligible_ids, saved_slots });
         }
     }
@@ -95,8 +91,6 @@ function build_assignments(candidates, mode, capacity, top_level_count) {
         assignments.push({
             folder_id: c.existing ? c.existing.id : c.bucket.coral_id,
             folder_name: c.existing && c.existing.name ? c.existing.name : c.bucket.label,
-            is_new_folder: !c.existing,
-            category_key: c.bucket.key,
             added_app_ids: c.app_ids,
             saved_slots: c.saved_slots,
         });
@@ -123,20 +117,18 @@ export function plan_overflow_grouping(
             triggered: false,
             initial_top_level: top_level_count,
             final_top_level: top_level_count,
-            page_capacity: capacity,
             assignments: [],
         };
     }
 
     const grouped_by_key = group_apps_by_bucket(unique_apps);
-    const candidates = sort_candidates_by_savings(build_grouping_candidates(grouped_by_key, safe_folders, mode));
+    const candidates = sort_candidates_by_savings(build_grouping_candidates(grouped_by_key, safe_folders));
     const planned = build_assignments(candidates, mode, capacity, top_level_count);
 
     return {
         triggered: planned.assignments.length > 0,
         initial_top_level: top_level_count,
         final_top_level: planned.remaining,
-        page_capacity: capacity,
         assignments: planned.assignments,
     };
 }

@@ -12,7 +12,7 @@ function add_link_row(group, title, subtitle, button_label, url, fallback_url = 
         css_classes: ['pill'],
     });
     btn.connect('clicked', () => {
-        const win = btn.get_root?.() || null;
+        const win = btn.get_root();
         new Gtk.UriLauncher({ uri: url }).launch(win, null, (launcher, res) => {
             try {
                 launcher.launch_finish(res);
@@ -41,7 +41,7 @@ function build_header_group(version_name) {
         title: 'Coral Release Version',
         subtitle: 'Zero-subprocess, zero-telemetry Wayland App Grid organizer for GNOME Shell',
     });
-    const clean_ver = String(version_name || '1.8.4').replace(/^v/, '');
+    const clean_ver = String(version_name || '1.8.5').replace(/^v/, '');
     ver_row.add_suffix(new Gtk.Label({
         label: `v${clean_ver}`, valign: Gtk.Align.CENTER, css_classes: ['monospace'],
     }));
@@ -97,7 +97,7 @@ function build_support_group() {
     return support_group;
 }
 
-export function build_about_page(version_name = '1.8.4') {
+export function build_about_page(version_name = '1.8.5') {
     const page = new Adw.PreferencesPage({
         title: 'About & Support',
         icon_name: 'help-about-symbolic',

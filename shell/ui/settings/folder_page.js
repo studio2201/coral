@@ -71,12 +71,13 @@ function build_sync_row(settings, cleanups) {
         if (reset_id !== 0) {
             GLib.Source.remove(reset_id);
             reset_id = 0;
+            sync_btn.set_label('Sync Suite Color');
         }
     };
     sync_btn.connect('clicked', () => {
+        cancel_timer();
         const count = sync_color_across_suite(settings.border_color_rgba());
         sync_btn.set_label(`Synced (${count})`);
-        cancel_timer();
         reset_id = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 3, () => {
             reset_id = 0;
             sync_btn.set_label('Sync Suite Color');
@@ -156,9 +157,7 @@ function wire_style_sync(ext_settings, settings, signals, widgets, state) {
         }
     };
     for (const k of ['show-folder-border', 'border-width', 'border-radius', 'border-color-rgba']) {
-        if (ext_settings.settings_schema?.has_key(k)) {
-            signals.push([ext_settings, ext_settings.connect(`changed::${k}`, sync_style)]);
-        }
+        signals.push([ext_settings, ext_settings.connect(`changed::${k}`, sync_style)]);
     }
 }
 

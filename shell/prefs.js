@@ -22,12 +22,12 @@ export default class CoralPreferences extends ExtensionPreferences {
             signals.length = 0;
             for (const fn of cleanups) fn();
             cleanups.length = 0;
+            settings.destroy();
         };
         window.connect('close-request', () => {
             cleanup();
             return false;
         });
-        window.connect('unmap', cleanup);
         window.connect('destroy', cleanup);
     }
 }

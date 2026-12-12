@@ -184,11 +184,7 @@ function wire_grid_sync(ext_settings, settings, signals, widgets, state) {
         'auto-group-overflow', 'auto-group-mode', 'max-items-per-page', 'folder-order-position',
         'sort-folder-contents', 'reverse-order', 'show-favorite-apps', 'reset-page-on-open',
     ];
-    for (const k of keys) {
-        if (ext_settings.settings_schema?.has_key(k)) {
-            signals.push([ext_settings, ext_settings.connect(`changed::${k}`, sync_grid)]);
-        }
-    }
+    for (const k of keys) signals.push([ext_settings, ext_settings.connect(`changed::${k}`, sync_grid)]);
 }
 
 export function build_grid_and_autogroups_page(ext_settings, settings, signals) {

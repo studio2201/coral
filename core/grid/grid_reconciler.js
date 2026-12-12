@@ -7,7 +7,7 @@ export function dedupe_loaded_apps(raw_apps, placeholder) {
     const by_id = new Map();
     for (let i = 0; i < raw_apps.length; i += 1) {
         const icon = raw_apps[i];
-        const id = icon?.id || icon?._id;
+        const id = icon?.id;
         if (!id) continue;
         const prev = by_id.get(id);
         if (!prev || (icon === placeholder && !prev._dragging) ||
@@ -63,8 +63,16 @@ export function reconcile_grid_diff(view, current_apps, new_apps) {
     return added_apps;
 }
 
+export function handle_app_grid_open(state, app_display, settings, reorder_fn) {
+    if (settings.reset_page_on_open()) app_display.goToPage(0, false);
+    if (!state._dirty) return false;
+    state._dirty = false;
+    reorder_fn();
+    return true;
+}
+
 export function run_coral_redisplay(view, settings, folder_settings = null, style_dialog = null) {
-    if (!view?._grid) return;
+    if (!view?._grid || view._coral_suppress_redisplay) return;
     if (view._coral_redisplaying) {
         view._coral_redisplay_pending = true;
         return;
@@ -72,19 +80,28 @@ export function run_coral_redisplay(view, settings, folder_settings = null, styl
     view._coral_redisplaying = true;
     const raw_folders = folder_settings ? folder_settings.get_strv('folder-children') : [];
     view._coral_folder_set = new Set(raw_folders.slice(0, MAX_COMPARISON_FOLDERS));
+    view._coral_sort_opts = {
+        folder_pos: settings.folder_order_position(),
+        reverse: settings.reverse_order(),
+    };
     try {
         if (Array.isArray(view._folderIcons)) {
             for (let i = 0; i < view._folderIcons.length; i += 1) {
                 const f_icon = view._folderIcons[i];
-                f_icon?.view?._redisplay();
-                if (f_icon?._dialog && style_dialog) style_dialog(f_icon._dialog, settings);
+                if (!f_icon?.view) continue;
+                f_icon.view._redisplay();
+                if (!f_icon.view.deletingFolder && typeof f_icon.view.getAllItems === 'function') {
+                    f_icon.visible = f_icon.view.getAllItems().length > 0;
+                    f_icon.icon?.update?.();
+                }
+                if (f_icon._dialog && style_dialog) style_dialog(f_icon._dialog, settings);
             }
         }
         const current_apps = view._orderedItems.slice();
         const new_apps = dedupe_loaded_apps(view._loadApps(), view._placeholder)
             .sort((a, b) => view._compareItems(a, b));
         const added_apps = reconcile_grid_diff(view, current_apps, new_apps);
-        const items_per_page = Math.max(1, view._grid?.itemsPerPage || settings.max_items_per_page());
+        const items_per_page = Math.max(1, view._grid.itemsPerPage || settings.max_items_per_page());
         for (let i = 0; i < new_apps.length; i += 1) {
             const icon = new_apps[i];
             const page = Math.floor(i / items_per_page);
@@ -102,6 +119,7 @@ export function run_coral_redisplay(view, settings, folder_settings = null, styl
         view.emit('view-loaded');
     } finally {
         const rerun = Boolean(view._coral_redisplay_pending);
+        delete view._coral_sort_opts;
         delete view._coral_folder_set;
         delete view._coral_redisplay_pending;
         delete view._coral_redisplaying;

@@ -82,6 +82,16 @@ export const CATEGORY_BUCKETS = Object.freeze([
     }),
 ]);
 
+export const CATEGORY_BUCKET_MAP = new Map();
+const BUCKET_ORDER = new Map();
+for (let i = 0; i < CATEGORY_BUCKETS.length; i += 1) {
+    const bucket = CATEGORY_BUCKETS[i];
+    BUCKET_ORDER.set(bucket.key, i);
+    for (let j = 0; j < bucket.categories.length; j += 1) {
+        CATEGORY_BUCKET_MAP.set(bucket.categories[j], bucket);
+    }
+}
+
 export function parse_desktop_categories(categories_raw) {
     if (Array.isArray(categories_raw)) {
         return categories_raw.map((c) => String(c ?? '').trim()).filter((c) => c.length > 0);
@@ -91,15 +101,18 @@ export function parse_desktop_categories(categories_raw) {
 }
 
 export function classify_app_category(categories_raw) {
-    const tokens = parse_desktop_categories(categories_raw);
-    if (tokens.length === 0) return null;
-    for (let i = 0; i < CATEGORY_BUCKETS.length; i += 1) {
-        const bucket = CATEGORY_BUCKETS[i];
-        for (let j = 0; j < bucket.categories.length; j += 1) {
-            if (tokens.includes(bucket.categories[j])) {
-                return bucket;
-            }
+    const tokens = Array.isArray(categories_raw) ? categories_raw : parse_desktop_categories(categories_raw);
+    let best = null;
+    let best_idx = CATEGORY_BUCKETS.length;
+    for (let i = 0; i < tokens.length; i += 1) {
+        const bucket = CATEGORY_BUCKET_MAP.get(tokens[i]);
+        if (!bucket) continue;
+        const idx = BUCKET_ORDER.get(bucket.key);
+        if (idx < best_idx) {
+            best = bucket;
+            best_idx = idx;
+            if (best_idx === 0) break;
         }
     }
-    return null;
+    return best;
 }

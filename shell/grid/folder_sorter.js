@@ -7,12 +7,12 @@ import { MAX_FOLDERS } from '../../core/grid/category_catalog.js';
 import { plan_overflow_grouping } from '../../core/grid/auto_grouper.js';
 import { sort_desktop_ids_by_name } from '../../core/grid/grid_sorter.js';
 import {
-    APP_FOLDERS_SCHEMA, arrays_equal, collect_loose_apps, has_active_category_app,
+    APP_FOLDERS_SCHEMA, arrays_equal, collect_loose_apps, extract_visible_apps, has_active_category_app,
     open_folder_settings, read_existing_folders, read_folder_cats, refresh_folder_state, reset_folder_keys,
 } from './folder_store.js';
 
 function write_folder_assignment(child, assignment, app_system, is_new_child) {
-    if (typeof child.delay === 'function') child.delay();
+    child.delay();
     let child_dirty = false;
     if (is_new_child || child.get_string('name').trim().length === 0) {
         if (child.is_writable('name')) {
@@ -42,27 +42,24 @@ function write_folder_assignment(child, assignment, app_system, is_new_child) {
         child.set_value('apps', new GLib.Variant('as', merged));
         child_dirty = true;
     }
-    if (typeof child.apply === 'function') child.apply();
+    child.apply();
     return { dirty: child_dirty, added };
 }
 
 export function apply_auto_grouping_if_needed(
     folder_settings, app_system, favorite_ids_set, page_capacity,
-    mode = 'overflow-only', child_factory = null, coral_settings = null,
+    mode = 'overflow-only', child_factory = null, coral_settings = null, installed = null
 ) {
     if (!folder_settings || !app_system) return false;
     const folders = read_existing_folders(folder_settings, child_factory);
-    const installed = app_system.get_installed ? app_system.get_installed() : [];
-    const { folder_apps_set, folder_cats_set, category_folders } =
-        refresh_folder_state(folders, app_system, installed, favorite_ids_set);
-    const loose_apps = collect_loose_apps(
-        installed, folder_apps_set, folder_cats_set, favorite_ids_set, category_folders,
-    );
+    const visible = extract_visible_apps(installed ?? app_system.get_installed(), favorite_ids_set);
+    const { folder_apps_set, category_folders } = refresh_folder_state(folders, app_system, visible, favorite_ids_set);
+    const loose_apps = collect_loose_apps(visible, folder_apps_set, favorite_ids_set, category_folders);
     const plan = plan_overflow_grouping(loose_apps, folders, page_capacity, mode);
     if (!plan.triggered || plan.assignments.length === 0) return false;
     const current_children = folder_settings.get_strv('folder-children');
     const next_children = current_children.slice();
-    const merges = coral_settings?.managed_folder_merges?.() || {};
+    const merges = coral_settings ? coral_settings.managed_folder_merges() : {};
     let changed = false;
     let merges_dirty = false;
     for (let i = 0; i < plan.assignments.length; i += 1) {
@@ -91,11 +88,11 @@ export function apply_auto_grouping_if_needed(
     return changed;
 }
 
-export function sort_all_folders(folder_settings, app_system, reverse = false, child_factory = null) {
+export function sort_all_folders(folder_settings, app_system, reverse = false, child_factory = null, installed = null) {
     if (!folder_settings) return false;
     const raw_children = folder_settings.get_strv('folder-children');
     const folder_ids = raw_children.slice(0, MAX_FOLDERS);
-    const installed = app_system?.get_installed ? app_system.get_installed() : [];
+    let installed_apps = installed;
     const lookup_name = (id) => (app_system?.lookup_app(id)?.get_name() || id);
     const kept_children = [];
     let changed = false;
@@ -104,13 +101,9 @@ export function sort_all_folders(folder_settings, app_system, reverse = false, c
         const is_coral = typeof id === 'string' && id.startsWith('coral-');
         let child;
         let current;
-        let cats;
-        let excluded;
         try {
             child = open_folder_settings(id, child_factory);
             current = child.get_strv('apps');
-            cats = read_folder_cats(child);
-            excluded = child.get_strv('excluded-apps');
         } catch (err) {
             console.warn(`[coral] Failed to read folder '${id}' during sort:`, err);
             kept_children.push(id);
@@ -119,10 +112,13 @@ export function sort_all_folders(folder_settings, app_system, reverse = false, c
         const base = (app_system && is_coral)
             ? current.filter((app_id) => app_system.lookup_app(app_id) !== null)
             : current.slice();
-        if (is_coral && app_system && base.length === 0 && !has_active_category_app(installed, cats, excluded)) {
-            reset_folder_keys(child);
-            changed = true;
-            continue;
+        if (is_coral && app_system && base.length === 0) {
+            if (!installed_apps) installed_apps = app_system.get_installed();
+            if (!has_active_category_app(installed_apps, read_folder_cats(child), child.get_strv('excluded-apps'))) {
+                reset_folder_keys(child);
+                changed = true;
+                continue;
+            }
         }
         kept_children.push(id);
         const sorted = sort_desktop_ids_by_name(base, lookup_name, reverse);

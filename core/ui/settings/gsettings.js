@@ -30,44 +30,53 @@ function clamp_int(v, min, max, fallback) {
 export class ExtensionSettings {
     constructor(gio_settings) {
         this.gio = gio_settings;
+        this._cache = new Map();
+        this._changed_id = this.gio.connect('changed', (_s, key) => this._cache.delete(key));
     }
 
-    _has(key) {
-        return Boolean(this.gio && this.gio.settings_schema?.has_key(key));
+    destroy() {
+        if (this._changed_id !== 0) {
+            this.gio.disconnect(this._changed_id);
+            this._changed_id = 0;
+        }
+        this._cache.clear();
     }
 
     _read(spec) {
-        if (!this._has(spec.key)) {
-            return spec.type === 'rgba' ? format_rgba(parse_rgba(spec.def)) : spec.def;
-        }
-        if (spec.type === 'bool') return this.gio.get_boolean(spec.key);
-        if (spec.type === 'int') return clamp_int(this.gio.get_int(spec.key), spec.min, spec.max, spec.def);
-        if (spec.type === 'enum') {
+        if (this._cache.has(spec.key)) return this._cache.get(spec.key);
+        let val;
+        if (spec.type === 'bool') {
+            val = this.gio.get_boolean(spec.key);
+        } else if (spec.type === 'int') {
+            val = clamp_int(this.gio.get_int(spec.key), spec.min, spec.max, spec.def);
+        } else if (spec.type === 'enum') {
             const raw = this.gio.get_string(spec.key);
-            return spec.values.includes(raw) ? raw : spec.def;
+            val = spec.values.includes(raw) ? raw : spec.def;
+        } else {
+            val = format_rgba(parse_rgba(this.gio.get_string(spec.key)));
         }
-        return format_rgba(parse_rgba(this.gio.get_string(spec.key)));
+        this._cache.set(spec.key, val);
+        return val;
     }
 
     _write(spec, val) {
-        if (!this._has(spec.key)) return;
+        const cur = this._read(spec);
         if (spec.type === 'bool') {
             const next = Boolean(val);
-            if (this.gio.get_boolean(spec.key) !== next) this.gio.set_boolean(spec.key, next);
+            if (cur !== next) this.gio.set_boolean(spec.key, next);
         } else if (spec.type === 'int') {
-            const clamped = clamp_int(val, spec.min, spec.max, spec.def);
-            if (this.gio.get_int(spec.key) !== clamped) this.gio.set_int(spec.key, clamped);
+            const next = clamp_int(val, spec.min, spec.max, spec.def);
+            if (cur !== next) this.gio.set_int(spec.key, next);
         } else if (spec.type === 'enum') {
             const next = spec.values.includes(val) ? val : spec.def;
-            if (this.gio.get_string(spec.key) !== next) this.gio.set_string(spec.key, next);
+            if (cur !== next) this.gio.set_string(spec.key, next);
         } else {
             const next = format_rgba(parse_rgba(val));
-            if (this._read(spec) !== next) this.gio.set_string(spec.key, next);
+            if (cur !== next) this.gio.set_string(spec.key, next);
         }
     }
 
     managed_folder_merges() {
-        if (!this._has('managed-folder-merges')) return {};
         try {
             const parsed = JSON.parse(this.gio.get_string('managed-folder-merges') || '{}');
             return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
@@ -77,7 +86,6 @@ export class ExtensionSettings {
     }
 
     set_managed_folder_merges(map) {
-        if (!this._has('managed-folder-merges')) return;
         const clean = {};
         if (map && typeof map === 'object' && !Array.isArray(map)) {
             for (const [k, list] of Object.entries(map)) {
@@ -94,13 +102,12 @@ export class ExtensionSettings {
     }
 
     reset_defaults() {
-        this.gio.delay?.();
+        this.gio.delay();
         try {
-            for (const spec of Object.values(SCHEMA_SPEC)) {
-                if (this._has(spec.key)) this.gio.reset(spec.key);
-            }
+            for (const spec of Object.values(SCHEMA_SPEC)) this.gio.reset(spec.key);
         } finally {
-            this.gio.apply?.();
+            this.gio.apply();
+            this._cache.clear();
         }
     }
 }
