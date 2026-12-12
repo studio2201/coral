@@ -53,15 +53,24 @@ export function read_existing_folders(folder_settings, child_factory = null) {
     return result;
 }
 
-export function has_active_category_app(installed, cats, excluded) {
+function safe_app_id(info) {
+    if (typeof info?.get_id !== 'function') return '';
+    try {
+        return info.get_id() || '';
+    } catch (_e) {
+        return '';
+    }
+}
+
+export function has_active_category_app(installed, cats, excluded, favorite_ids_set = null) {
     if (!Array.isArray(cats) || cats.length === 0) return false;
     const cat_set = new Set(cats);
     const excl_set = new Set(Array.isArray(excluded) ? excluded : []);
     for (let i = 0; i < installed.length; i += 1) {
         const info = installed[i];
-        if (typeof info?.get_id !== 'function') continue;
-        const id = info.get_id();
+        const id = safe_app_id(info);
         if (!id || excl_set.has(id)) continue;
+        if (favorite_ids_set && favorite_ids_set.has(id)) continue;
         const app_info = typeof info?.get_app_info === 'function' ? info.get_app_info() : info;
         if (typeof app_info?.should_show === 'function' && !app_info.should_show()) continue;
         const raw = typeof app_info?.get_categories === 'function' ? (app_info.get_categories() || '') : '';
@@ -81,38 +90,50 @@ export function reset_folder_keys(child) {
     }
 }
 
-export function refresh_folder_state(folders, app_system, installed) {
+export function refresh_folder_state(folders, app_system, installed, favorite_ids_set = null) {
     const folder_apps_set = new Set();
     const folder_cats_set = new Set();
+    const category_folders = [];
     for (let i = 0; i < folders.length; i += 1) {
-        const is_coral = folders[i].id.startsWith('coral-');
-        const active_apps = is_coral
-            ? folders[i].apps.filter((id) => app_system.lookup_app(id) !== null)
-            : folders[i].apps;
+        const excluded = Array.isArray(folders[i].excluded) ? folders[i].excluded : [];
+        const excl_set = new Set(excluded);
+        const raw_apps = Array.isArray(folders[i].apps) ? folders[i].apps : [];
+        const active_apps = raw_apps.filter((id) => (
+            app_system.lookup_app(id) !== null &&
+            !excl_set.has(id) &&
+            !(favorite_ids_set && favorite_ids_set.has(id))
+        ));
         folders[i].apps = active_apps;
         for (let j = 0; j < active_apps.length; j += 1) folder_apps_set.add(active_apps[j]);
-        const excluded = Array.isArray(folders[i].excluded) ? folders[i].excluded : [];
         const raw_cats = Array.isArray(folders[i].categories) ? folders[i].categories : [];
-        const f_cats = has_active_category_app(installed, raw_cats, excluded) ? raw_cats : [];
+        const f_cats = has_active_category_app(installed, raw_cats, excluded, favorite_ids_set) ? raw_cats : [];
         folders[i].categories = f_cats;
-        for (let j = 0; j < f_cats.length; j += 1) folder_cats_set.add(f_cats[j]);
+        if (f_cats.length > 0) {
+            category_folders.push({ cat_set: new Set(f_cats), excl_set });
+            for (let j = 0; j < f_cats.length; j += 1) folder_cats_set.add(f_cats[j]);
+        }
     }
-    return { folder_apps_set, folder_cats_set };
+    return { folder_apps_set, folder_cats_set, category_folders };
 }
 
-export function collect_loose_apps(installed, folder_apps_set, folder_cats_set, favorite_ids_set) {
+export function collect_loose_apps(
+    installed, folder_apps_set, folder_cats_set, favorite_ids_set, category_folders = null,
+) {
     const loose_apps = [];
+    const has_cat_rules = Array.isArray(category_folders);
     for (let i = 0; i < installed.length; i += 1) {
         const info = installed[i];
-        if (typeof info?.get_id !== 'function') continue;
-        const id = info.get_id();
+        const id = safe_app_id(info);
         if (!id || folder_apps_set.has(id)) continue;
         if (favorite_ids_set && favorite_ids_set.has(id)) continue;
         const app_info = typeof info.get_app_info === 'function' ? info.get_app_info() : info;
         if (typeof app_info?.should_show === 'function' && !app_info.should_show()) continue;
         const categories = typeof app_info?.get_categories === 'function' ? (app_info.get_categories() || '') : '';
         const tokens = parse_desktop_categories(categories);
-        if (tokens.some((t) => folder_cats_set.has(t))) continue;
+        const in_cat_folder = has_cat_rules
+            ? category_folders.some((f) => !f.excl_set.has(id) && tokens.some((t) => f.cat_set.has(t)))
+            : Boolean(folder_cats_set && tokens.some((t) => folder_cats_set.has(t)));
+        if (in_cat_folder) continue;
         loose_apps.push({ id, name: info.get_name() || id, categories });
     }
     return loose_apps;

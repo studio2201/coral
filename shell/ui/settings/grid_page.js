@@ -7,7 +7,7 @@ import { dissolve_coral_folders } from '../../grid/folder_sorter.js';
 import { AUTO_GROUP_MODES, FOLDER_POSITIONS } from '../../../core/ui/settings/gsettings.js';
 import { make_combo_row, make_spin_row, make_switch_row } from './prefs_pages.js';
 
-function build_auto_group_group(settings) {
+function build_auto_group_group(settings, state) {
     const auto_group = new Adw.PreferencesGroup({
         title: 'Smart Auto-Group Overflow Page Prevention',
         description: 'Automatically sort loose apps into labeled category folders when icons exceed a single page',
@@ -17,7 +17,9 @@ function build_auto_group_group(settings) {
         'Smart Auto-Group to Prevent Overflow Page',
         'Automatically group loose apps into labeled category folders when Page 1 fills up',
         settings.auto_group_overflow(),
-        (v) => settings.set_auto_group_overflow(v),
+        (v) => {
+            if (!state.syncing) settings.set_auto_group_overflow(v);
+        },
     );
 
     const mode_labels = [
@@ -30,7 +32,7 @@ function build_auto_group_group(settings) {
         mode_labels,
         AUTO_GROUP_MODES.indexOf(settings.auto_group_mode()),
         (idx) => {
-            if (idx >= 0 && idx < AUTO_GROUP_MODES.length) {
+            if (!state.syncing && idx >= 0 && idx < AUTO_GROUP_MODES.length) {
                 settings.set_auto_group_mode(AUTO_GROUP_MODES[idx]);
             }
         },
@@ -40,7 +42,9 @@ function build_auto_group_group(settings) {
         'Target Icons Per Page',
         'Single-page icon capacity before overflow auto-grouping triggers (12–48, default 24)',
         settings.max_items_per_page(), 12, 48, 2,
-        (v) => settings.set_max_items_per_page(v),
+        (v) => {
+            if (!state.syncing) settings.set_max_items_per_page(v);
+        },
     );
 
     const dissolve_row = new Adw.ActionRow({
@@ -99,7 +103,7 @@ const SORTING_SWITCH_ROWS = Object.freeze([
     }),
 ]);
 
-function build_sorting_group(settings) {
+function build_sorting_group(settings, state) {
     const sort_group = new Adw.PreferencesGroup({
         title: 'Alphabetical Ordering &amp; Favorites',
         description: 'Configure folder placement, folder-content sorting, reverse order, and favorite apps',
@@ -116,7 +120,7 @@ function build_sorting_group(settings) {
         pos_labels,
         FOLDER_POSITIONS.indexOf(settings.folder_order_position()),
         (idx) => {
-            if (idx >= 0 && idx < FOLDER_POSITIONS.length) {
+            if (!state.syncing && idx >= 0 && idx < FOLDER_POSITIONS.length) {
                 settings.set_folder_order_position(FOLDER_POSITIONS[idx]);
             }
         },
@@ -126,7 +130,12 @@ function build_sorting_group(settings) {
     const widgets = { pos_combo };
     for (const spec of SORTING_SWITCH_ROWS) {
         const [row, sw] = make_switch_row(
-            spec.title, spec.subtitle, settings[spec.get](), (v) => settings[spec.set](v),
+            spec.title,
+            spec.subtitle,
+            settings[spec.get](),
+            (v) => {
+                if (!state.syncing) settings[spec.set](v);
+            },
         );
         sort_group.add(row);
         widgets[spec.id] = sw;
@@ -149,12 +158,11 @@ function build_sorting_group(settings) {
     return [sort_group, widgets];
 }
 
-function wire_grid_sync(ext_settings, settings, signals, widgets) {
+function wire_grid_sync(ext_settings, settings, signals, widgets, state) {
     const { ag_sw, mode_combo, cap_spin, pos_combo, sfc_sw, rev_sw, fav_sw, rst_sw } = widgets;
-    let syncing = false;
     const sync_grid = () => {
-        if (syncing) return;
-        syncing = true;
+        if (state.syncing) return;
+        state.syncing = true;
         try {
             if (ag_sw.active !== settings.auto_group_overflow()) ag_sw.active = settings.auto_group_overflow();
             const m_idx = Math.max(0, AUTO_GROUP_MODES.indexOf(settings.auto_group_mode()));
@@ -169,7 +177,7 @@ function wire_grid_sync(ext_settings, settings, signals, widgets) {
             if (fav_sw.active !== settings.show_favorite_apps()) fav_sw.active = settings.show_favorite_apps();
             if (rst_sw.active !== settings.reset_page_on_open()) rst_sw.active = settings.reset_page_on_open();
         } finally {
-            syncing = false;
+            state.syncing = false;
         }
     };
     const keys = [
@@ -188,13 +196,14 @@ export function build_grid_and_autogroups_page(ext_settings, settings, signals) 
         title: 'Grid & Auto-Groups',
         icon_name: 'view-app-grid-symbolic',
     });
+    const state = { syncing: false };
 
-    const [auto_group, auto_widgets] = build_auto_group_group(settings);
+    const [auto_group, auto_widgets] = build_auto_group_group(settings, state);
     page.add(auto_group);
 
-    const [sort_group, sort_widgets] = build_sorting_group(settings);
+    const [sort_group, sort_widgets] = build_sorting_group(settings, state);
     page.add(sort_group);
 
-    wire_grid_sync(ext_settings, settings, signals, { ...auto_widgets, ...sort_widgets });
+    wire_grid_sync(ext_settings, settings, signals, { ...auto_widgets, ...sort_widgets }, state);
     return page;
 }

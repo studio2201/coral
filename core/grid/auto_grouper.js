@@ -56,19 +56,22 @@ function build_grouping_candidates(grouped_by_key, safe_folders, mode) {
     const candidates = [];
     for (const { bucket, app_ids } of grouped_by_key.values()) {
         const existing = find_existing_folder_for_bucket(bucket, safe_folders);
+        const excl_set = new Set(Array.isArray(existing?.excluded) ? existing.excluded : []);
+        const eligible_ids = excl_set.size > 0 ? app_ids.filter((id) => !excl_set.has(id)) : app_ids;
+        if (eligible_ids.length === 0) continue;
         const existing_has_apps = Boolean(
             existing && (
                 (Array.isArray(existing.apps) && existing.apps.length > 0) ||
                 (Array.isArray(existing.categories) && existing.categories.length > 0)
             ),
         );
-        const saved_slots = existing_has_apps ? app_ids.length : app_ids.length - 1;
+        const saved_slots = existing_has_apps ? eligible_ids.length : eligible_ids.length - 1;
         if (mode === 'all-categories') {
-            if (existing_has_apps ? app_ids.length >= 1 : app_ids.length >= 2) {
-                candidates.push({ bucket, existing, existing_has_apps, app_ids, saved_slots });
+            if (existing_has_apps ? eligible_ids.length >= 1 : eligible_ids.length >= 2) {
+                candidates.push({ bucket, existing, existing_has_apps, app_ids: eligible_ids, saved_slots });
             }
         } else if (saved_slots >= 1) {
-            candidates.push({ bucket, existing, existing_has_apps, app_ids, saved_slots });
+            candidates.push({ bucket, existing, existing_has_apps, app_ids: eligible_ids, saved_slots });
         }
     }
     return candidates;

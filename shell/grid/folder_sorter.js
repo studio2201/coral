@@ -53,8 +53,11 @@ export function apply_auto_grouping_if_needed(
     if (!folder_settings || !app_system) return false;
     const folders = read_existing_folders(folder_settings, child_factory);
     const installed = app_system.get_installed ? app_system.get_installed() : [];
-    const { folder_apps_set, folder_cats_set } = refresh_folder_state(folders, app_system, installed);
-    const loose_apps = collect_loose_apps(installed, folder_apps_set, folder_cats_set, favorite_ids_set);
+    const { folder_apps_set, folder_cats_set, category_folders } =
+        refresh_folder_state(folders, app_system, installed, favorite_ids_set);
+    const loose_apps = collect_loose_apps(
+        installed, folder_apps_set, folder_cats_set, favorite_ids_set, category_folders,
+    );
     const plan = plan_overflow_grouping(loose_apps, folders, page_capacity, mode);
     if (!plan.triggered || plan.assignments.length === 0) return false;
     const current_children = folder_settings.get_strv('folder-children');
@@ -173,5 +176,6 @@ export function dissolve_coral_folders(folder_settings = null, child_factory = n
         }
         coral_settings.set_managed_folder_merges({});
     }
+    Gio.Settings.sync();
     return dissolved;
 }

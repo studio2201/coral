@@ -52,14 +52,17 @@ export class ExtensionSettings {
     _write(spec, val) {
         if (!this._has(spec.key)) return;
         if (spec.type === 'bool') {
-            this.gio.set_boolean(spec.key, Boolean(val));
+            const next = Boolean(val);
+            if (this.gio.get_boolean(spec.key) !== next) this.gio.set_boolean(spec.key, next);
         } else if (spec.type === 'int') {
             const clamped = clamp_int(val, spec.min, spec.max, spec.def);
             if (this.gio.get_int(spec.key) !== clamped) this.gio.set_int(spec.key, clamped);
         } else if (spec.type === 'enum') {
-            this.gio.set_string(spec.key, spec.values.includes(val) ? val : spec.def);
+            const next = spec.values.includes(val) ? val : spec.def;
+            if (this.gio.get_string(spec.key) !== next) this.gio.set_string(spec.key, next);
         } else {
-            this.gio.set_string(spec.key, format_rgba(parse_rgba(val)));
+            const next = format_rgba(parse_rgba(val));
+            if (this._read(spec) !== next) this.gio.set_string(spec.key, next);
         }
     }
 
@@ -96,7 +99,6 @@ export class ExtensionSettings {
             for (const spec of Object.values(SCHEMA_SPEC)) {
                 if (this._has(spec.key)) this.gio.reset(spec.key);
             }
-            if (this._has('managed-folder-merges')) this.gio.reset('managed-folder-merges');
         } finally {
             this.gio.apply?.();
         }
