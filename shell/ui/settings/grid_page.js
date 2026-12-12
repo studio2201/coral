@@ -57,7 +57,9 @@ function build_auto_group_group(settings) {
                 settings.set_auto_group_overflow(false);
             }
             dissolve_coral_folders(null, null, settings);
-        } catch (_e) { /* ignore */ }
+        } catch (err) {
+            console.error('[coral] Failed to dissolve auto-created folders:', err);
+        }
     });
     dissolve_row.add_suffix(dissolve_btn);
     dissolve_row.activatable_widget = dissolve_btn;
@@ -65,6 +67,37 @@ function build_auto_group_group(settings) {
     for (const r of [ag_row, mode_row, cap_row, dissolve_row]) auto_group.add(r);
     return [auto_group, { ag_sw, mode_combo, cap_spin }];
 }
+
+const SORTING_SWITCH_ROWS = Object.freeze([
+    Object.freeze({
+        id: 'sfc_sw',
+        title: 'Sort Folder Contents Alphabetically',
+        subtitle: 'Automatically sort the applications inside every App Folder in alphabetical order',
+        get: 'sort_folder_contents',
+        set: 'set_sort_folder_contents',
+    }),
+    Object.freeze({
+        id: 'rev_sw',
+        title: 'Reverse Alphabetical Order (Z -> A)',
+        subtitle: 'Sort the App Grid and App Folder contents from Z to A instead of A to Z',
+        get: 'reverse_order',
+        set: 'set_reverse_order',
+    }),
+    Object.freeze({
+        id: 'fav_sw',
+        title: 'Show Pinned Favorites in App Grid',
+        subtitle: 'Also display pinned dock/dash favorite applications inside the main alphabetical App Grid',
+        get: 'show_favorite_apps',
+        set: 'set_show_favorite_apps',
+    }),
+    Object.freeze({
+        id: 'rst_sw',
+        title: 'Always Open App Grid on First Page',
+        subtitle: 'Reset the App Grid to Page 1 whenever the Overview App Grid is opened',
+        get: 'reset_page_on_open',
+        set: 'set_reset_page_on_open',
+    }),
+]);
 
 function build_sorting_group(settings) {
     const sort_group = new Adw.PreferencesGroup({
@@ -88,31 +121,16 @@ function build_sorting_group(settings) {
             }
         },
     );
+    sort_group.add(pos_row);
 
-    const [sfc_row, sfc_sw] = make_switch_row(
-        'Sort Folder Contents Alphabetically',
-        'Automatically sort the applications inside every App Folder in alphabetical order',
-        settings.sort_folder_contents(),
-        (v) => settings.set_sort_folder_contents(v),
-    );
-    const [rev_row, rev_sw] = make_switch_row(
-        'Reverse Alphabetical Order (Z -> A)',
-        'Sort the App Grid and App Folder contents from Z to A instead of A to Z',
-        settings.reverse_order(),
-        (v) => settings.set_reverse_order(v),
-    );
-    const [fav_row, fav_sw] = make_switch_row(
-        'Show Pinned Favorites in App Grid',
-        'Also display pinned dock/dash favorite applications inside the main alphabetical App Grid',
-        settings.show_favorite_apps(),
-        (v) => settings.set_show_favorite_apps(v),
-    );
-    const [rst_row, rst_sw] = make_switch_row(
-        'Always Open App Grid on First Page',
-        'Reset the App Grid to Page 1 whenever the Overview App Grid is opened',
-        settings.reset_page_on_open(),
-        (v) => settings.set_reset_page_on_open(v),
-    );
+    const widgets = { pos_combo };
+    for (const spec of SORTING_SWITCH_ROWS) {
+        const [row, sw] = make_switch_row(
+            spec.title, spec.subtitle, settings[spec.get](), (v) => settings[spec.set](v),
+        );
+        sort_group.add(row);
+        widgets[spec.id] = sw;
+    }
 
     const reset_row = new Adw.ActionRow({
         title: 'Reset to Coral Defaults',
@@ -127,8 +145,8 @@ function build_sorting_group(settings) {
     reset_row.add_suffix(reset_btn);
     reset_row.activatable_widget = reset_btn;
 
-    for (const r of [pos_row, sfc_row, rev_row, fav_row, rst_row, reset_row]) sort_group.add(r);
-    return [sort_group, { pos_combo, sfc_sw, rev_sw, fav_sw, rst_sw }];
+    sort_group.add(reset_row);
+    return [sort_group, widgets];
 }
 
 function wire_grid_sync(ext_settings, settings, signals, widgets) {

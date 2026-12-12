@@ -6,18 +6,12 @@ import Gio from 'gi://Gio';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import { InjectionManager } from 'resource:///org/gnome/shell/extensions/extension.js';
-import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as OverviewControls from 'resource:///org/gnome/shell/ui/overviewControls.js';
-import { apply_folder_dialog_style, clear_folder_dialog_style } from '../../core/ui/folder_style.js';
 import { ExtensionSettings } from '../../core/ui/settings/gsettings.js';
-import {
-    APP_FOLDERS_SCHEMA, apply_auto_grouping_if_needed, sort_all_folders,
-} from './folder_sorter.js';
-import {
-    build_add_folder_dialog_override, build_compare_items_override,
-    build_load_apps_override, build_redisplay_override,
-} from './grid_redisplay.js';
+import { apply_auto_grouping_if_needed, sort_all_folders } from './folder_sorter.js';
+import { APP_FOLDERS_SCHEMA } from './folder_store.js';
+import { patch_app_display, sync_folder_dialogs_style } from './grid_redisplay.js';
 
 export class GridManager {
     constructor(extension) {
@@ -38,7 +32,7 @@ export class GridManager {
 
         try {
             this.load_theme();
-            this._patch_shell();
+            patch_app_display(this._injection_manager, this.settings, this._folder_settings);
             this._connect_listeners();
             this.reorder_grid();
         } catch (err) {
@@ -66,34 +60,10 @@ export class GridManager {
         try {
             const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
             if (theme) theme.unload_stylesheet(this._current_style);
-        } catch (_e) { /* ignore */ }
+        } catch (err) {
+            console.warn('[coral] Failed to unload stylesheet:', err);
+        }
         this._current_style = null;
-    }
-
-    _patch_shell() {
-        const settings = this.settings;
-        const folder_settings = this._folder_settings;
-
-        this._injection_manager.overrideMethod(
-            AppDisplay.AppDisplay.prototype,
-            '_compareItems',
-            () => build_compare_items_override(settings, folder_settings),
-        );
-        this._injection_manager.overrideMethod(
-            AppDisplay.AppDisplay.prototype,
-            '_loadApps',
-            (original_load_apps) => build_load_apps_override(original_load_apps, settings),
-        );
-        this._injection_manager.overrideMethod(
-            AppDisplay.AppDisplay.prototype,
-            '_redisplay',
-            () => build_redisplay_override(settings, folder_settings),
-        );
-        this._injection_manager.overrideMethod(
-            AppDisplay.AppDisplay.prototype,
-            'addFolderDialog',
-            (original_add_dialog) => build_add_folder_dialog_override(original_add_dialog, settings),
-        );
     }
 
     _connect_listeners() {
@@ -110,13 +80,17 @@ export class GridManager {
         ]);
         this.ext_settings.connectObject('changed', (_s, key) => {
             if (key === 'managed-folder-merges') return;
-            this._sync_folder_dialogs_style();
+            sync_folder_dialogs_style(this._app_display, this.settings, false);
             if (!style_keys.has(key)) this.reorder_grid();
         }, this);
         St.ThemeContext.get_for_stage(global.stage)?.connectObject('changed', () => {
             if (this._reloading_theme) return;
             this._reloading_theme = true;
-            try { this.load_theme(); } finally { this._reloading_theme = false; }
+            try {
+                this.load_theme();
+            } finally {
+                this._reloading_theme = false;
+            }
         }, this);
         if (this._controls?._stateAdjustment) {
             this._controls._stateAdjustment.connectObject('notify::value', () => {
@@ -128,21 +102,6 @@ export class GridManager {
                     this.reorder_grid();
                 }
             }, this);
-        }
-    }
-
-    _sync_folder_dialogs_style(clear = false) {
-        const folder_icons = this._app_display?._folderIcons;
-        if (!Array.isArray(folder_icons)) return;
-        for (let i = 0; i < folder_icons.length; i += 1) {
-            const dlg = folder_icons[i]?._dialog;
-            if (!dlg) continue;
-            if (clear) clear_folder_dialog_style(dlg);
-            else apply_folder_dialog_style(dlg, this.settings);
-        }
-        if (this._app_display?._currentDialog) {
-            if (clear) clear_folder_dialog_style(this._app_display._currentDialog);
-            else apply_folder_dialog_style(this._app_display._currentDialog, this.settings);
         }
     }
 
@@ -173,7 +132,7 @@ export class GridManager {
                 sort_all_folders(this._folder_settings, this._app_system, this.settings.reverse_order());
             }
             this._app_display._redisplay();
-            this._sync_folder_dialogs_style(false);
+            sync_folder_dialogs_style(this._app_display, this.settings, false);
         } catch (err) {
             console.error(err);
         } finally {
@@ -216,11 +175,13 @@ export class GridManager {
         }
         this._currently_updating = false;
         this._reorder_pending = false;
-        this._sync_folder_dialogs_style(true);
+        sync_folder_dialogs_style(this._app_display, this.settings, true);
         this._injection_manager?.clear();
         try {
             this._app_display?._redisplay();
-        } catch (_e) { /* ignore */ }
+        } catch (err) {
+            console.warn('[coral] Failed to redisplay app grid during teardown:', err);
+        }
         this.unload_theme();
         this._injection_manager = null;
         this._app_system = null;

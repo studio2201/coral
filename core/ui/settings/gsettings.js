@@ -104,6 +104,10 @@ export class ExtensionSettings {
 }
 
 for (const [prop, spec] of Object.entries(SCHEMA_SPEC)) {
-    ExtensionSettings.prototype[prop] = function () { return this._read(spec); };
-    ExtensionSettings.prototype[`set_${prop}`] = function (v) { this._write(spec, v); };
+    ExtensionSettings.prototype[prop] = function () {
+        return this._read(spec);
+    };
+    ExtensionSettings.prototype[`set_${prop}`] = function (v) {
+        this._write(spec, v);
+    };
 }

@@ -5,7 +5,7 @@ import Adw from 'gi://Adw';
 import GLib from 'gi://GLib';
 import Gdk from 'gi://Gdk';
 import Gtk from 'gi://Gtk';
-import { CATEGORY_BUCKETS } from '../../../core/grid/auto_grouper.js';
+import { CATEGORY_BUCKETS } from '../../../core/grid/category_catalog.js';
 import { format_rgba, parse_rgba, sync_color_across_suite } from './color.js';
 import { BORDER_PRESETS, make_combo_row, make_spin_row, make_switch_row } from './prefs_pages.js';
 
@@ -66,15 +66,22 @@ function build_sync_row(settings) {
     sync_btn.connect('clicked', () => {
         const count = sync_color_across_suite(settings.border_color_rgba());
         sync_btn.set_label(`Synced (${count})`);
-        if (reset_id !== 0) { GLib.Source.remove(reset_id); reset_id = 0; }
+        if (reset_id !== 0) {
+            GLib.Source.remove(reset_id);
+            reset_id = 0;
+        }
         reset_id = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 3, () => {
             reset_id = 0;
             sync_btn.set_label('Sync Suite Color');
             return GLib.SOURCE_REMOVE;
         });
+        GLib.Source.set_name_by_id(reset_id, '[coral] suite-sync-reset');
     });
     sync_row.connect('destroy', () => {
-        if (reset_id !== 0) { GLib.Source.remove(reset_id); reset_id = 0; }
+        if (reset_id !== 0) {
+            GLib.Source.remove(reset_id);
+            reset_id = 0;
+        }
     });
     sync_row.add_suffix(sync_btn);
     sync_row.activatable_widget = sync_btn;
