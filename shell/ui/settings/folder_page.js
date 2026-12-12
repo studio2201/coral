@@ -2,6 +2,7 @@
 // Libadwaita Folder Styling preferences page: App Folder popup accent borders and category reference.
 
 import Adw from 'gi://Adw';
+import GLib from 'gi://GLib';
 import Gdk from 'gi://Gdk';
 import Gtk from 'gi://Gtk';
 import { CATEGORY_BUCKETS } from '../../../core/grid/auto_grouper.js';
@@ -28,8 +29,9 @@ function build_color_row(settings) {
     });
     const rgba = new Gdk.RGBA();
     if (!rgba.parse(settings.border_color_rgba())) rgba.parse('rgb(255,0,0)');
-    const color_btn = new Gtk.ColorButton({ rgba, use_alpha: true, valign: Gtk.Align.CENTER });
-    color_btn.connect('color-set', () => settings.set_border_color_rgba(color_btn.get_rgba().to_string()));
+    const dialog = new Gtk.ColorDialog({ with_alpha: true });
+    const color_btn = new Gtk.ColorDialogButton({ dialog, rgba, valign: Gtk.Align.CENTER });
+    color_btn.connect('notify::rgba', () => settings.set_border_color_rgba(color_btn.get_rgba().to_string()));
     color_row.add_suffix(color_btn);
     color_row.activatable_widget = color_btn;
     return [color_row, color_btn];
@@ -57,12 +59,22 @@ function build_preset_row(settings, color_btn) {
 function build_sync_row(settings) {
     const sync_row = new Adw.ActionRow({
         title: 'Sync Color Across Suite',
-        subtitle: 'Apply this accent border color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed)',
+        subtitle: 'Apply this accent border color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed, Shoal)',
     });
     const sync_btn = new Gtk.Button({ label: 'Sync Suite Color', valign: Gtk.Align.CENTER, css_classes: ['pill'] });
+    let reset_id = 0;
     sync_btn.connect('clicked', () => {
         const count = sync_color_across_suite(settings.border_color_rgba());
         sync_btn.set_label(`Synced (${count})`);
+        if (reset_id !== 0) { GLib.Source.remove(reset_id); reset_id = 0; }
+        reset_id = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 3, () => {
+            reset_id = 0;
+            sync_btn.set_label('Sync Suite Color');
+            return GLib.SOURCE_REMOVE;
+        });
+    });
+    sync_row.connect('destroy', () => {
+        if (reset_id !== 0) { GLib.Source.remove(reset_id); reset_id = 0; }
     });
     sync_row.add_suffix(sync_btn);
     sync_row.activatable_widget = sync_btn;
@@ -102,7 +114,7 @@ function build_category_reference_group() {
         row.add_suffix(new Gtk.Label({
             label: b.coral_id,
             valign: Gtk.Align.CENTER,
-            css_classes: ['dim-label', 'monospace'],
+            css_classes: ['dimmed', 'monospace'],
         }));
         cat_group.add(row);
     }
@@ -111,16 +123,23 @@ function build_category_reference_group() {
 
 function wire_style_sync(ext_settings, settings, signals, widgets) {
     const { bdr_sw, color_btn, preset_combo, bw_spin, br_spin } = widgets;
+    let syncing = false;
     const sync_style = () => {
-        if (bdr_sw.active !== settings.show_folder_border()) bdr_sw.active = settings.show_folder_border();
-        if (bw_spin.get_value_as_int() !== settings.border_width()) bw_spin.set_value(settings.border_width());
-        if (br_spin.get_value_as_int() !== settings.border_radius()) br_spin.set_value(settings.border_radius());
-        const next_color = settings.border_color_rgba();
-        const next_rgba = new Gdk.RGBA();
-        if (next_rgba.parse(next_color) && !color_btn.get_rgba().equal(next_rgba)) color_btn.set_rgba(next_rgba);
-        const next_idx = match_border_preset(next_color);
-        const target_idx = next_idx >= 0 ? next_idx : BORDER_PRESETS.length;
-        if (preset_combo.get_active() !== target_idx) preset_combo.set_active(target_idx);
+        if (syncing) return;
+        syncing = true;
+        try {
+            if (bdr_sw.active !== settings.show_folder_border()) bdr_sw.active = settings.show_folder_border();
+            if (bw_spin.get_value_as_int() !== settings.border_width()) bw_spin.set_value(settings.border_width());
+            if (br_spin.get_value_as_int() !== settings.border_radius()) br_spin.set_value(settings.border_radius());
+            const next_color = settings.border_color_rgba();
+            const next_rgba = new Gdk.RGBA();
+            if (next_rgba.parse(next_color) && !color_btn.get_rgba().equal(next_rgba)) color_btn.set_rgba(next_rgba);
+            const next_idx = match_border_preset(next_color);
+            const target_idx = next_idx >= 0 ? next_idx : BORDER_PRESETS.length;
+            if (preset_combo.selected !== target_idx) preset_combo.selected = target_idx;
+        } finally {
+            syncing = false;
+        }
     };
     for (const k of ['show-folder-border', 'border-width', 'border-radius', 'border-color-rgba']) {
         if (ext_settings.settings_schema?.has_key(k)) {

@@ -45,7 +45,7 @@ function build_auto_group_group(settings) {
 
     const dissolve_row = new Adw.ActionRow({
         title: 'Unpack Auto-Created Category Folders',
-        subtitle: 'Dissolve auto-created coral-* folders back into loose icons on the App Grid',
+        subtitle: 'Dissolve auto-created coral-* folders and Coral-merged apps back into loose icons on the App Grid',
     });
     const dissolve_btn = new Gtk.Button({
         label: 'Unpack Auto-Groups',
@@ -56,7 +56,7 @@ function build_auto_group_group(settings) {
             if (settings.auto_group_overflow()) {
                 settings.set_auto_group_overflow(false);
             }
-            dissolve_coral_folders();
+            dissolve_coral_folders(null, null, settings);
         } catch (_e) { /* ignore */ }
     });
     dissolve_row.add_suffix(dissolve_btn);
@@ -133,19 +133,26 @@ function build_sorting_group(settings) {
 
 function wire_grid_sync(ext_settings, settings, signals, widgets) {
     const { ag_sw, mode_combo, cap_spin, pos_combo, sfc_sw, rev_sw, fav_sw, rst_sw } = widgets;
+    let syncing = false;
     const sync_grid = () => {
-        if (ag_sw.active !== settings.auto_group_overflow()) ag_sw.active = settings.auto_group_overflow();
-        const m_idx = Math.max(0, AUTO_GROUP_MODES.indexOf(settings.auto_group_mode()));
-        if (mode_combo.get_active() !== m_idx) mode_combo.set_active(m_idx);
-        if (cap_spin.get_value_as_int() !== settings.max_items_per_page()) {
-            cap_spin.set_value(settings.max_items_per_page());
+        if (syncing) return;
+        syncing = true;
+        try {
+            if (ag_sw.active !== settings.auto_group_overflow()) ag_sw.active = settings.auto_group_overflow();
+            const m_idx = Math.max(0, AUTO_GROUP_MODES.indexOf(settings.auto_group_mode()));
+            if (mode_combo.selected !== m_idx) mode_combo.selected = m_idx;
+            if (cap_spin.get_value_as_int() !== settings.max_items_per_page()) {
+                cap_spin.set_value(settings.max_items_per_page());
+            }
+            const p_idx = Math.max(0, FOLDER_POSITIONS.indexOf(settings.folder_order_position()));
+            if (pos_combo.selected !== p_idx) pos_combo.selected = p_idx;
+            if (sfc_sw.active !== settings.sort_folder_contents()) sfc_sw.active = settings.sort_folder_contents();
+            if (rev_sw.active !== settings.reverse_order()) rev_sw.active = settings.reverse_order();
+            if (fav_sw.active !== settings.show_favorite_apps()) fav_sw.active = settings.show_favorite_apps();
+            if (rst_sw.active !== settings.reset_page_on_open()) rst_sw.active = settings.reset_page_on_open();
+        } finally {
+            syncing = false;
         }
-        const p_idx = Math.max(0, FOLDER_POSITIONS.indexOf(settings.folder_order_position()));
-        if (pos_combo.get_active() !== p_idx) pos_combo.set_active(p_idx);
-        if (sfc_sw.active !== settings.sort_folder_contents()) sfc_sw.active = settings.sort_folder_contents();
-        if (rev_sw.active !== settings.reverse_order()) rev_sw.active = settings.reverse_order();
-        if (fav_sw.active !== settings.show_favorite_apps()) fav_sw.active = settings.show_favorite_apps();
-        if (rst_sw.active !== settings.reset_page_on_open()) rst_sw.active = settings.reset_page_on_open();
     };
     const keys = [
         'auto-group-overflow', 'auto-group-mode', 'max-items-per-page', 'folder-order-position',

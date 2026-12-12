@@ -78,14 +78,14 @@ function reset_folder_keys(child) {
 }
 
 function refresh_folder_state(folders, app_system, installed) {
-    const folder_apps_set = new Set();
-    const folder_cats_set = new Set();
+    const folder_apps_set = new Set(), folder_cats_set = new Set();
     for (let i = 0; i < folders.length; i += 1) {
-        const active_apps = folders[i].apps.filter((id) => app_system.lookup_app(id) !== null);
+        const is_coral = folders[i].id.startsWith('coral-');
+        const active_apps = is_coral
+            ? folders[i].apps.filter((id) => app_system.lookup_app(id) !== null) : folders[i].apps;
         folders[i].apps = active_apps;
         for (let j = 0; j < active_apps.length; j += 1) folder_apps_set.add(active_apps[j]);
         const excluded = Array.isArray(folders[i].excluded) ? folders[i].excluded : [];
-        for (let j = 0; j < excluded.length; j += 1) folder_apps_set.add(excluded[j]);
         const raw_cats = Array.isArray(folders[i].categories) ? folders[i].categories : [];
         const f_cats = has_active_category_app(installed, raw_cats, excluded) ? raw_cats : [];
         folders[i].categories = f_cats;
@@ -120,60 +120,56 @@ function write_folder_assignment(child, assignment, app_system, is_new_child) {
     if (typeof child.delay === 'function') child.delay();
     let child_dirty = false;
     if (is_new_child || child.get_string('name').trim().length === 0) {
-        if (child.is_writable('name')) {
-            child.set_string('name', assignment.folder_name);
-            child_dirty = true;
-        }
-        if (child.is_writable('translate')) {
-            child.set_boolean('translate', false);
-            child_dirty = true;
-        }
+        if (child.is_writable('name')) { child.set_string('name', assignment.folder_name); child_dirty = true; }
+        if (child.is_writable('translate')) { child.set_boolean('translate', false); child_dirty = true; }
     }
-    const existing_apps = child.get_strv('apps');
-    const merged = existing_apps.filter((id) => app_system.lookup_app(id) !== null);
+    const existing_apps = child.get_strv('apps'), excluded = child.get_strv('excluded-apps');
+    const is_coral = assignment.folder_id.startsWith('coral-');
+    const merged = is_coral ? existing_apps.filter((id) => app_system.lookup_app(id) !== null) : existing_apps.slice();
+    const added = [];
     for (let j = 0; j < assignment.added_app_ids.length; j += 1) {
         const app_id = assignment.added_app_ids[j];
-        if (!merged.includes(app_id)) merged.push(app_id);
+        if (!excluded.includes(app_id) && !merged.includes(app_id)) {
+            merged.push(app_id); added.push(app_id);
+        }
     }
     if (!arrays_equal(existing_apps, merged) && child.is_writable('apps')) {
         child.set_value('apps', new GLib.Variant('as', merged));
         child_dirty = true;
     }
     if (typeof child.apply === 'function') child.apply();
-    return child_dirty;
+    return { dirty: child_dirty, added };
 }
 
 export function apply_auto_grouping_if_needed(
-    folder_settings,
-    app_system,
-    favorite_ids_set,
-    page_capacity,
-    mode = 'overflow-only',
-    child_factory = null,
+    folder_settings, app_system, favorite_ids_set, page_capacity,
+    mode = 'overflow-only', child_factory = null, coral_settings = null,
 ) {
     if (!folder_settings || !app_system) return false;
     const folders = read_existing_folders(folder_settings, child_factory);
     const installed = app_system.get_installed ? app_system.get_installed() : [];
     const { folder_apps_set, folder_cats_set } = refresh_folder_state(folders, app_system, installed);
     const loose_apps = collect_loose_apps(installed, folder_apps_set, folder_cats_set, favorite_ids_set);
-
     const plan = plan_overflow_grouping(loose_apps, folders, page_capacity, mode);
     if (!plan.triggered || plan.assignments.length === 0) return false;
-
     const current_children = folder_settings.get_strv('folder-children');
     const next_children = current_children.slice();
-    let changed = false;
-
+    const merges = coral_settings?.managed_folder_merges?.() || {};
+    let changed = false, merges_dirty = false;
     for (let i = 0; i < plan.assignments.length; i += 1) {
         const assignment = plan.assignments[i];
         const child = open_folder_settings(assignment.folder_id, child_factory);
         const is_new_child = !next_children.includes(assignment.folder_id);
-        if (is_new_child) {
-            next_children.push(assignment.folder_id);
+        if (is_new_child) next_children.push(assignment.folder_id);
+        const res = write_folder_assignment(child, assignment, app_system, is_new_child);
+        if (res.dirty) changed = true;
+        if (res.added.length > 0 && !assignment.folder_id.startsWith('coral-') && coral_settings) {
+            const cur = Array.isArray(merges[assignment.folder_id]) ? merges[assignment.folder_id] : [];
+            for (const aid of res.added) if (!cur.includes(aid)) { cur.push(aid); merges_dirty = true; }
+            merges[assignment.folder_id] = cur;
         }
-        if (write_folder_assignment(child, assignment, app_system, is_new_child)) changed = true;
     }
-
+    if (merges_dirty) coral_settings.set_managed_folder_merges(merges);
     if (!arrays_equal(current_children, next_children) && folder_settings.is_writable('folder-children')) {
         folder_settings.set_strv('folder-children', next_children);
         changed = true;
@@ -186,25 +182,20 @@ export function sort_all_folders(folder_settings, app_system, reverse = false, c
     const raw_children = folder_settings.get_strv('folder-children');
     const folder_ids = raw_children.slice(0, MAX_FOLDERS);
     const installed = app_system?.get_installed ? app_system.get_installed() : [];
-    const lookup_name = (id) => {
-        const app = app_system ? app_system.lookup_app(id) : null;
-        return app ? app.get_name() : id;
-    };
+    const lookup_name = (id) => (app_system?.lookup_app(id)?.get_name() || id);
     const kept_children = [];
     let changed = false;
     for (let i = 0; i < folder_ids.length; i += 1) {
-        const id = folder_ids[i];
-        const child = open_folder_settings(id, child_factory);
-        const current = child.get_strv('apps');
-        const base = app_system
-            ? current.filter((app_id) => app_system.lookup_app(app_id) !== null)
-            : current;
-        const cats = read_folder_cats(child);
-        const excluded = child.get_strv('excluded-apps');
-        if (app_system && base.length === 0 && !has_active_category_app(installed, cats, excluded)) {
-            reset_folder_keys(child);
-            changed = true;
-            continue;
+        const id = folder_ids[i], is_coral = typeof id === 'string' && id.startsWith('coral-');
+        let child, current, cats, excluded;
+        try {
+            child = open_folder_settings(id, child_factory);
+            current = child.get_strv('apps'); cats = read_folder_cats(child); excluded = child.get_strv('excluded-apps');
+        } catch (_e) { kept_children.push(id); continue; }
+        const base = (app_system && is_coral)
+            ? current.filter((app_id) => app_system.lookup_app(app_id) !== null) : current.slice();
+        if (is_coral && app_system && base.length === 0 && !has_active_category_app(installed, cats, excluded)) {
+            reset_folder_keys(child); changed = true; continue;
         }
         kept_children.push(id);
         const sorted = sort_desktop_ids_by_name(base, lookup_name, reverse);
@@ -221,24 +212,32 @@ export function sort_all_folders(folder_settings, app_system, reverse = false, c
     return changed;
 }
 
-export function dissolve_coral_folders(folder_settings = null, child_factory = null) {
+export function dissolve_coral_folders(folder_settings = null, child_factory = null, coral_settings = null) {
     const settings = folder_settings || new Gio.Settings({ schema_id: APP_FOLDERS_SCHEMA });
-    const current = settings.get_strv('folder-children');
-    const kept = [];
+    const current = settings.get_strv('folder-children'), kept = [];
     let dissolved = 0;
     for (let i = 0; i < current.length; i += 1) {
         const id = current[i];
         if (typeof id === 'string' && id.startsWith('coral-')) {
-            try {
-                reset_folder_keys(open_folder_settings(id, child_factory));
-            } catch (_e) { /* ignore */ }
+            try { reset_folder_keys(open_folder_settings(id, child_factory)); } catch (_e) { /* ignore */ }
             dissolved += 1;
-        } else {
-            kept.push(id);
-        }
+        } else { kept.push(id); }
     }
-    if (dissolved > 0 && settings.is_writable('folder-children')) {
-        settings.set_strv('folder-children', kept);
+    if (dissolved > 0 && settings.is_writable('folder-children')) settings.set_strv('folder-children', kept);
+    if (coral_settings) {
+        for (const [fid, merged_ids] of Object.entries(coral_settings.managed_folder_merges())) {
+            if (!fid || fid.startsWith('coral-') || !Array.isArray(merged_ids) || merged_ids.length === 0) continue;
+            try {
+                const child = open_folder_settings(fid, child_factory);
+                const apps = child.get_strv('apps'), drop_set = new Set(merged_ids);
+                const next = apps.filter((id) => !drop_set.has(id));
+                if (next.length !== apps.length && child.is_writable('apps')) {
+                    child.set_value('apps', new GLib.Variant('as', next));
+                    dissolved += 1;
+                }
+            } catch (_e2) { /* ignore */ }
+        }
+        coral_settings.set_managed_folder_merges({});
     }
     return dissolved;
 }

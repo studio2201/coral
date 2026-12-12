@@ -59,7 +59,6 @@ export function build_load_apps_override(original_load_apps, settings) {
             if (!icon) {
                 const resolved_app = app_sys.lookup_app(app_id) || fav_app;
                 icon = new AppDisplay.AppIcon(resolved_app, { isDraggable: is_draggable });
-                this._items.set(app_id, icon);
             }
             app_icons.push(icon);
             existing_ids.add(app_id);
@@ -84,19 +83,20 @@ export function build_redisplay_override(settings, folder_settings = null) {
             }
 
             const current_apps = this._orderedItems.slice();
-            const current_app_ids = new Set(current_apps.map((icon) => icon.id));
+            const cur_by_id = new Map(current_apps.map((ic) => [ic.id, ic]));
 
             const new_apps = this._loadApps().sort(this._compareItems.bind(this));
-            const new_app_ids = new Set(new_apps.map((icon) => icon.id));
+            const new_by_id = new Map(new_apps.map((ic) => [ic.id, ic]));
 
-            const added_apps = new Set(new_apps.filter((icon) => !current_apps.includes(icon) &&
-                !current_app_ids.has(icon.id)));
-            const removed_apps = current_apps.filter((icon) => !new_apps.includes(icon) && !new_app_ids.has(icon.id));
-
-            for (let i = 0; i < removed_apps.length; i += 1) {
-                const icon = removed_apps[i];
-                this._removeItem(icon);
-                icon.destroy();
+            const added_apps = new Set();
+            for (const icon of new_apps) {
+                const old = cur_by_id.get(icon.id);
+                if (!old) { added_apps.add(icon); }
+                else if (old !== icon) { this._removeItem(old); old.destroy(); added_apps.add(icon); }
+            }
+            for (const icon of current_apps) {
+                const next = new_by_id.get(icon.id);
+                if (!next) { this._removeItem(icon); icon.destroy(); }
             }
 
             const items_per_page = Math.max(1, this._grid?.itemsPerPage || settings.max_items_per_page());
@@ -107,7 +107,8 @@ export function build_redisplay_override(settings, folder_settings = null) {
                 if (added_apps.has(icon)) {
                     this._addItem(icon, page, position);
                 } else {
-                    this._moveItem(icon, page, position);
+                    const cur = this._grid?.getItemPosition?.(icon);
+                    if (!cur || cur[0] !== page || cur[1] !== position) this._moveItem(icon, page, position);
                 }
             }
 

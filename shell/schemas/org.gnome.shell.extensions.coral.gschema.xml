@@ -64,5 +64,10 @@
       <summary>App Folder popup accent border color</summary>
       <description>CSS color string for the App Folder dialog accent border ring</description>
     </key>
+    <key name="managed-folder-merges" type="s">
+      <default>'{}'</default>
+      <summary>Apps merged by Coral into existing folders</summary>
+      <description>JSON map of non-Coral folder IDs to app IDs added by Coral auto-grouping so Unpack Auto-Groups can restore them cleanly</description>
+    </key>
   </schema>
 </schemalist>

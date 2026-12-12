@@ -63,9 +63,42 @@ export class ExtensionSettings {
         }
     }
 
+    managed_folder_merges() {
+        if (!this._has('managed-folder-merges')) return {};
+        try {
+            const parsed = JSON.parse(this.gio.get_string('managed-folder-merges') || '{}');
+            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+        } catch (_e) {
+            return {};
+        }
+    }
+
+    set_managed_folder_merges(map) {
+        if (!this._has('managed-folder-merges')) return;
+        const clean = {};
+        if (map && typeof map === 'object' && !Array.isArray(map)) {
+            for (const [k, list] of Object.entries(map)) {
+                if (typeof k === 'string' && k.length > 0 && Array.isArray(list)) {
+                    const uniq = [...new Set(list.filter((id) => typeof id === 'string' && id.length > 0))];
+                    if (uniq.length > 0) clean[k] = uniq;
+                }
+            }
+        }
+        const json = JSON.stringify(clean);
+        if (this.gio.get_string('managed-folder-merges') !== json) {
+            this.gio.set_string('managed-folder-merges', json);
+        }
+    }
+
     reset_defaults() {
-        for (const spec of Object.values(SCHEMA_SPEC)) {
-            this._write(spec, spec.def);
+        this.gio.delay?.();
+        try {
+            for (const spec of Object.values(SCHEMA_SPEC)) {
+                if (this._has(spec.key)) this.gio.reset(spec.key);
+            }
+            if (this._has('managed-folder-merges')) this.gio.reset('managed-folder-merges');
+        } finally {
+            this.gio.apply?.();
         }
     }
 }

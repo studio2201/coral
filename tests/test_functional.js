@@ -64,7 +64,7 @@ function verify_settings_clamping(s) {
     assert(format_rgba(parse_rgba('#zzzzzz')) === 'rgba(255, 0, 0, 1)', 'invalid hex falls back to default red');
     assert(build_folder_dialog_css(true,
         2, 24, 'rgb(255,0,0)') === 'border: 2px solid rgba(255, 0, 0, 1); border-radius: 24px;', 'css');
-    assert(build_folder_dialog_css(false, 2, 24, 'rgb(255,0,0)') === 'border-radius: 24px;', 'disabled border css');
+    assert(build_folder_dialog_css(false, 2, 24, 'rgb(255,0,0)') === '', 'disabled border css');
     s.reset_defaults();
     assert(s.max_items_per_page() === 24 && format_rgba(parse_rgba(s.border_color_rgba())) === 'rgba(255, 0, 0, 1)', 'rst');
 }
@@ -133,9 +133,10 @@ function create_folder_mocks() {
     return { mk_child, mock_fs, mock_sys, state };
 }
 
-function verify_folder_synchronizer(mocks) {
+function verify_folder_synchronizer(mocks, settings) {
     const { mk_child, mock_fs, mock_sys, state } = mocks;
-    assert(apply_auto_grouping_if_needed(mock_fs, mock_sys, new Set(), 12, 'overflow-only', mk_child), 'auto_group');
+    assert(apply_auto_grouping_if_needed(
+        mock_fs, mock_sys, new Set(), 12, 'overflow-only', mk_child, settings), 'auto_group');
     assert(mk_child('coral-games').get_string('name') === 'Games', 'empty existing folder name repaired');
     assert(sort_all_folders(mock_fs,
         mock_sys, false, mk_child) && mk_child('coral-games').get_strv('apps')[0] === 'g-0.desktop', 'sort_all');
@@ -146,16 +147,30 @@ function verify_folder_synchronizer(mocks) {
     mk_child('YaST').set_value('categories', new GLib.Variant('as', ['X-SuSE-YaST']));
     state.children_ids = ['YaST', 'ghost-docs'];
     assert(!apply_auto_grouping_if_needed(mock_fs,
-        mock_sys, new Set(), 16, 'overflow-only', mk_child), 'inactive ghost no overflow');
+        mock_sys, new Set(), 16, 'overflow-only', mk_child, settings), 'inactive ghost no overflow');
     state.children_ids = ['coral-games', 'uuid-games', 'ghost-docs', 'YaST'];
-    assert(apply_auto_grouping_if_needed(mock_fs,
-        mock_sys,
-        new Set(),
-            12, 'overflow-only', mk_child) && !mk_child('coral-games').get_strv('apps').includes('g-0.desktop'), 'excluded');
-    assert(sort_all_folders(mock_fs,
-        mock_sys, false, mk_child) && !mk_child('uuid-games').get_strv('apps').includes('stale.desktop'), 'prune stale');
-    assert(!state.children_ids.includes('ghost-docs') &&
-        !state.children_ids.includes('YaST') && state.children_ids.includes('uuid-games'), 'ghost folders pruned');
+    assert(apply_auto_grouping_if_needed(mock_fs, mock_sys,
+        new Set(), 12, 'overflow-only', mk_child, settings), 'auto_group with excluded');
+    assert(!mk_child('coral-games').get_strv('apps').includes('g-0.desktop'), 'excluded respected per folder');
+    assert(sort_all_folders(mock_fs, mock_sys, false, mk_child), 'sort preserves user folders');
+    assert(mk_child('uuid-games').get_strv('apps').includes('stale.desktop'), 'non-coral folder entries preserved');
+    assert(state.children_ids.includes('ghost-docs') && state.children_ids.includes('YaST'), 'non-coral folders kept');
+    mk_child('Utilities').set_string('name', 'Utilities');
+    mk_child('Utilities').set_value('apps', new GLib.Variant('as', ['keep-me.desktop']));
+    state.children_ids = ['Utilities'];
+    const util_sys = {
+        lookup_app: (id) => ({ get_name: () => id }),
+        get_installed: () => Array.from({ length: 14 }, (_, i) => ({
+            get_id: () => `u-${i}.desktop`, get_name: () => `Util ${i}`,
+            get_app_info: () => ({ should_show: () => true, get_categories: () => 'Archiving;' }),
+        })),
+    };
+    assert(apply_auto_grouping_if_needed(mock_fs, util_sys, new Set(), 12, 'overflow-only', mk_child, settings),
+        'merge into Utilities');
+    assert(Array.isArray(settings.managed_folder_merges().Utilities), 'managed_folder_merges recorded');
+    assert(dissolve_coral_folders(mock_fs, mk_child, settings) >= 1, 'unpack restores merged apps');
+    assert(mk_child('Utilities').get_strv('apps').join(',') === 'keep-me.desktop', 'original app kept on unpack');
+    assert(Object.keys(settings.managed_folder_merges()).length === 0, 'merges map cleared');
 }
 
 async function verify_gtk_pages(ext_settings, s) {
@@ -205,7 +220,7 @@ async function verify_behavioral_and_gtk_suite() {
     verify_grid_comparators();
     verify_category_classification();
     verify_overflow_planner();
-    verify_folder_synchronizer(create_folder_mocks());
+    verify_folder_synchronizer(create_folder_mocks(), workspace.settings);
     await verify_gtk_pages(workspace.ext_settings, workspace.settings);
     cleanup_test_workspace(workspace);
 }

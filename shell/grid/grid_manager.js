@@ -26,12 +26,13 @@ export class GridManager {
         this.settings = new ExtensionSettings(this.ext_settings);
         this._injection_manager = new InjectionManager();
         this._app_system = Shell.AppSystem.get_default();
-        this._controls = Main.overview?._overview?._controls || null;
-        this._app_display = this._controls?._appDisplay || null;
+        this._controls = Main.overview?._overview?.controls || Main.overview?._overview?._controls || null;
+        this._app_display = this._controls?.appDisplay || this._controls?._appDisplay || null;
         this._shell_settings = new Gio.Settings({ schema_id: 'org.gnome.shell' });
         this._folder_settings = new Gio.Settings({ schema_id: APP_FOLDERS_SCHEMA });
         this._currently_updating = false;
         this._reorder_pending = false;
+        this._reloading_theme = false;
         this._reorder_timeout_id = 0;
         this._current_style = null;
 
@@ -108,8 +109,14 @@ export class GridManager {
             'show-folder-border', 'border-width', 'border-radius', 'border-color-rgba',
         ]);
         this.ext_settings.connectObject('changed', (_s, key) => {
+            if (key === 'managed-folder-merges') return;
             this._sync_folder_dialogs_style();
             if (!style_keys.has(key)) this.reorder_grid();
+        }, this);
+        St.ThemeContext.get_for_stage(global.stage)?.connectObject('changed', () => {
+            if (this._reloading_theme) return;
+            this._reloading_theme = true;
+            try { this.load_theme(); } finally { this._reloading_theme = false; }
         }, this);
         if (this._controls?._stateAdjustment) {
             this._controls._stateAdjustment.connectObject('notify::value', () => {
@@ -151,13 +158,15 @@ export class GridManager {
                 const fav_set = this.settings.show_favorite_apps()
                     ? new Set()
                     : new Set(this._shell_settings.get_strv('favorite-apps'));
-                const page_capacity = this._app_display._grid?.itemsPerPage || this.settings.max_items_per_page();
+                const page_capacity = this.settings.max_items_per_page();
                 apply_auto_grouping_if_needed(
                     this._folder_settings,
                     this._app_system,
                     fav_set,
                     page_capacity,
                     this.settings.auto_group_mode(),
+                    null,
+                    this.settings,
                 );
             }
             if (this.settings.sort_folder_contents()) {
@@ -199,6 +208,7 @@ export class GridManager {
         this._shell_settings?.disconnectObject(this);
         this.ext_settings?.disconnectObject(this);
         this._folder_settings?.disconnectObject(this);
+        St.ThemeContext.get_for_stage(global.stage)?.disconnectObject(this);
 
         if (this._reorder_timeout_id !== 0) {
             GLib.Source.remove(this._reorder_timeout_id);
