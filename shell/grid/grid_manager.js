@@ -111,6 +111,7 @@ export class GridManager {
         }, this);
         this._app_system.connectObject('installed-changed', () => {
             this._mtime_dirty = true;
+            this._app_menu_patch?.refresh_all();
             this._mark_dirty();
         }, this);
         const style_keys = new Set([

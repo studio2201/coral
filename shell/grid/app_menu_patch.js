@@ -30,11 +30,9 @@ export class AppMenuPatch {
         this._active_dialogs = new Set();
         this._destroyed = false;
         const self = this;
-        injection_manager.overrideMethod(AppMenu.prototype, 'setApp', (orig) => {
-            return function coral_set_app(app) {
-                orig.call(this, app);
-                self._ensure_menu_item(this, app);
-            };
+        injection_manager.overrideMethod(AppMenu.prototype, 'setApp', (orig) => function coral_set_app(app) {
+            orig.call(this, app);
+            self._ensure_menu_item(this, app);
         });
         this._scan_existing_menus(app_display);
     }
@@ -86,7 +84,14 @@ export class AppMenuPatch {
         this._menus.add(menu);
         if (!this._bound_menus.has(menu)) {
             this._bound_menus.add(menu);
-            menu.connectObject?.('destroy', () => this._cleanup_menu(menu), this);
+            menu.connectObject?.(
+                'destroy', () => this._cleanup_menu(menu),
+                'open-state-changed', (_m, open) => {
+                    if (open && menu._coral_uninstall_item) {
+                        this._sync_uninstall_state(menu, menu._coral_uninstall_item, menu._app);
+                    }
+                }, this,
+            );
         }
         this._sync_item_state(item, app);
         this._sync_uninstall_state(menu, u_item, app);
@@ -98,7 +103,7 @@ export class AppMenuPatch {
         item.visible = Boolean(app_id);
         if (!app_id) return;
         const excluded = this._settings.excluded_from_auto_group().includes(app_id);
-        item.setOrnament(excluded ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
+        item.label.text = excluded ? 'Allow in Auto-Folders' : 'Keep Out of Auto-Folders';
     }
     _sync_uninstall_state(menu, item, app) {
         if (!item || this._destroyed || !this._settings) return;
@@ -108,7 +113,8 @@ export class AppMenuPatch {
             return;
         }
         const app_id = app?.get_id?.() || '';
-        const info = app?.app_info ?? app?.get_app_info?.();
+        const fresh_app = (app_id && this._app_system?.lookup_app(app_id)) || app;
+        const info = fresh_app?.app_info ?? fresh_app?.get_app_info?.();
         const desktop_file = info?.get_filename?.() || '';
         const x_flatpak = info?.get_string?.('X-Flatpak') || '';
         const exec_line = info?.get_string?.('Exec') || '';
@@ -159,9 +165,7 @@ export class AppMenuPatch {
         this._active_dialogs.add(dialog);
         dialog.connect('destroy', () => this._active_dialogs.delete(dialog));
         dialog.addButton({ label: 'Cancel', action: () => dialog.close(), key: Clutter.KEY_Escape });
-        const btn = dialog.addButton({
-            label: confirm_label, action: () => [dialog.close(), on_confirm()],
-        });
+        const btn = dialog.addButton({ label: confirm_label, action: () => [dialog.close(), on_confirm()] });
         btn.add_style_class_name('destructive-action');
         if (!dialog.open()) dialog.destroy();
     }
@@ -239,15 +243,11 @@ export class AppMenuPatch {
         if (this._destroyed) return;
         this._destroyed = true;
         this._cancel?.cancel();
-        for (const dlg of [...this._active_dialogs]) {
-            if (dlg.state === ModalDialog.State.CLOSED) dlg.destroy();
-            else dlg.close();
-        }
+        for (const dlg of [...this._active_dialogs]) dlg.state === ModalDialog.State.CLOSED ? dlg.destroy() : dlg.close();
         this._active_dialogs.clear();
         for (const menu of [...this._menus]) this._cleanup_menu(menu);
         for (const menu of [...this._bound_menus]) menu?.disconnectObject?.(this);
-        this._menus.clear();
-        this._bound_menus.clear();
+        for (const set of [this._menus, this._bound_menus]) set.clear();
         this._injection_manager?.restoreMethod?.(AppMenu.prototype, 'setApp');
         this._injection_manager = this._app_system = this._settings = this._on_reconcile = null;
     }
