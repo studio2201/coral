@@ -151,7 +151,7 @@ function verify_boundaries_and_invariants() {
         'Derived from Alphabetical App Grid by Stuart Hayhurst',
         '[coral] reorder-grid', 'this._injection_manager.clear()', 'dissolve_coral_folders',
         '"51"', '"settings-schema": "org.gnome.shell.extensions.coral"',
-        'name="auto-group-overflow"', 'name="folder-order-position"', 'name="show-uninstall-in-menu"', '1.11.1',
+        'name="auto-group-overflow"', 'name="folder-order-position"', 'name="show-uninstall-in-menu"', '1.11.2',
         '"name": "Studio 2201: Coral (App Grid)"', 'Sync Color Across Suite', 'sync_color_across_suite',
         'this.unload_theme()', 'load_stylesheet(file)', 'Support &amp; Community', 'org.freedesktop.Flatpak.SystemHelper',
         'build_folder_styling_page', 'build_about_page', 'build_grid_and_autogroups_page',
@@ -160,8 +160,10 @@ function verify_boundaries_and_invariants() {
     for (const req of reqs) assert(combined.includes(req), `Missing invariant: ${req}`);
     assert(!combined.includes('Rust installer') && !combined.includes('cargo install'), 'No Rust CLI reference');
     const app_menu_src = read_text(GLib.build_filenamev([REPO_ROOT, 'shell/grid/app_menu_patch.js']));
-    assert(app_menu_src.includes('Allow in Auto-Folders') && !app_menu_src.includes('Ornament.NONE'),
-        'app menu item alignment');
+    const redisp_src = read_text(GLib.build_filenamev([REPO_ROOT, 'shell/grid/grid_redisplay.js']));
+    assert(app_menu_src.includes('Allow in Auto-Folders') && !app_menu_src.includes('Ornament.NONE') &&
+        redisp_src.includes('reset_grid_after_uninstall') && redisp_src.includes('prune_pending_removed'),
+    'app menu item alignment & uninstall grid reset');
     for (const rel of PAGE_MODULES) {
         const source = read_text(GLib.build_filenamev([REPO_ROOT, rel]));
         assert(

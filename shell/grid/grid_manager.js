@@ -15,7 +15,10 @@ import { AppMenuPatch } from './app_menu_patch.js';
 import { apply_auto_grouping_if_needed, sort_all_folders } from './folder_sorter.js';
 import { create_folder_cache } from './folder_store.js';
 import { sync_folder_icon_tints, sync_grid_density } from './grid_density.js';
-import { patch_app_display, populate_mtime_cache, sync_folder_dialogs_style } from './grid_redisplay.js';
+import {
+    patch_app_display, populate_mtime_cache, prune_pending_removed,
+    reset_grid_after_uninstall, sync_folder_dialogs_style,
+} from './grid_redisplay.js';
 
 export class GridManager {
     constructor(extension) {
@@ -38,14 +41,18 @@ export class GridManager {
         this._reorder_timeout_id = 0;
         this._current_style = null;
         this._app_menu_patch = null;
+        this._pending_removed = new Set();
 
         try {
             this.load_theme();
             sync_grid_density(this._app_display, this.settings, false);
             patch_app_display(this._injection_manager, this.settings, this._folder_settings,
-                () => this._build_sort_ctx());
+                () => this._build_sort_ctx(), this._pending_removed);
             this._app_menu_patch = new AppMenuPatch(
                 this._injection_manager, this.settings, () => this._mark_dirty(), this._app_display,
+                (app_id) => reset_grid_after_uninstall(
+                    this._app_display, this.settings, this._pending_removed, app_id, () => this._run_reorder_pass(),
+                ),
             );
             this._connect_listeners();
             this.reorder_grid();
@@ -54,7 +61,6 @@ export class GridManager {
             throw err;
         }
     }
-
     _build_sort_ctx(installed = null) {
         if (!this.settings) return null;
         const mode = this.settings.sort_mode();
@@ -71,7 +77,6 @@ export class GridManager {
         }
         return { mode: 'alphabetical' };
     }
-
     load_theme() {
         this.unload_theme();
         try {
@@ -85,7 +90,6 @@ export class GridManager {
             console.error(err);
         }
     }
-
     unload_theme() {
         if (!this._current_style) return;
         try {
@@ -96,12 +100,10 @@ export class GridManager {
         }
         this._current_style = null;
     }
-
     _mark_dirty() {
         this._dirty = true;
         this.reorder_grid();
     }
-
     _connect_listeners() {
         this._shell_settings.connectObject('changed::favorite-apps', () => this._mark_dirty(), this);
         Main.overview.connectObject('item-drag-end', () => this._mark_dirty(), this);
@@ -111,12 +113,11 @@ export class GridManager {
         }, this);
         this._app_system.connectObject('installed-changed', () => {
             this._mtime_dirty = true;
+            prune_pending_removed(this._pending_removed, this._app_system);
             this._app_menu_patch?.refresh_all();
             this._mark_dirty();
         }, this);
-        const style_keys = new Set([
-            'show-folder-border', 'border-width', 'border-radius', 'border-color-rgba',
-        ]);
+        const style_keys = new Set(['show-folder-border', 'border-width', 'border-radius', 'border-color-rgba']);
         this.ext_settings.connectObject('changed', (_s, key) => {
             if (key === 'managed-folder-merges') return;
             if (style_keys.has(key)) {
@@ -169,24 +170,25 @@ export class GridManager {
         this._app_display._coral_suppress_redisplay = true;
         try {
             let installed = null;
-            if (this.settings.auto_group_overflow()) {
+            const need_list = this.settings.auto_group_overflow() || this._pending_removed.size > 0;
+            if (need_list) {
                 installed = this._app_system.get_installed();
+                if (this._pending_removed.size > 0) {
+                    installed = installed.filter((a) => !this._pending_removed.has(a?.get_id?.()));
+                }
+            }
+            if (this.settings.auto_group_overflow()) {
                 const fav_set = this.settings.show_favorite_apps()
-                    ? new Set()
-                    : new Set(this._shell_settings.get_strv('favorite-apps'));
+                    ? new Set() : new Set(this._shell_settings.get_strv('favorite-apps'));
                 const page_cap = resolve_page_capacity(
                     this.settings.max_items_per_page(), this.settings.grid_columns(), this.settings.grid_rows(),
                 );
-                apply_auto_grouping_if_needed(
-                    this._folder_settings, this._app_system, fav_set, page_cap,
-                    this.settings.auto_group_mode(), this._folder_cache, this.settings, installed,
-                );
+                apply_auto_grouping_if_needed(this._folder_settings, this._app_system, fav_set, page_cap,
+                    this.settings.auto_group_mode(), this._folder_cache, this.settings, installed);
             }
             if (this.settings.sort_folder_contents()) {
-                sort_all_folders(
-                    this._folder_settings, this._app_system,
-                    this.settings.reverse_order(), this._folder_cache, installed,
-                );
+                sort_all_folders(this._folder_settings, this._app_system,
+                    this.settings.reverse_order(), this._folder_cache, installed);
             }
             if (this.settings.sort_mode() === 'recently-installed' && this._mtime_dirty) {
                 this._build_sort_ctx(installed);
@@ -201,7 +203,6 @@ export class GridManager {
             this._currently_updating = false;
         }
     }
-
     reorder_grid() {
         if (!this._app_display || this._currently_updating) return;
         if (this._reorder_timeout_id !== 0) {
@@ -215,7 +216,6 @@ export class GridManager {
         });
         GLib.Source.set_name_by_id(this._reorder_timeout_id, '[coral] reorder-grid');
     }
-
     destroy() {
         Main.overview.disconnectObject(this);
         this._controls._stateAdjustment.disconnectObject(this);
@@ -224,7 +224,6 @@ export class GridManager {
         this.ext_settings.disconnectObject(this);
         this._folder_settings.disconnectObject(this);
         St.ThemeContext.get_for_stage(global.stage).disconnectObject(this);
-
         if (this._reorder_timeout_id !== 0) {
             GLib.Source.remove(this._reorder_timeout_id);
             this._reorder_timeout_id = 0;
@@ -244,12 +243,12 @@ export class GridManager {
             console.warn('[coral] Failed to redisplay app grid during teardown:', err);
         }
         this.unload_theme();
+        this._pending_removed.clear();
         this._mtime_cache.clear();
         this._folder_cache.clear();
         this.settings.destroy();
-        for (const k of ['_mtime_cache', '_folder_cache', '_injection_manager', '_app_usage', '_app_system',
-            '_controls', '_app_display', '_shell_settings', '_folder_settings', 'settings', 'ext_settings', 'extension']) {
-            this[k] = null;
-        }
+        for (const k of ['_pending_removed', '_mtime_cache', '_folder_cache', '_injection_manager', '_app_usage',
+            '_app_system', '_controls', '_app_display', '_shell_settings', '_folder_settings', 'settings',
+            'ext_settings', 'extension']) this[k] = null;
     }
 }

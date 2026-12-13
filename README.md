@@ -24,14 +24,14 @@ Derived from [Alphabetical App Grid](https://github.com/stuarthayhurst/alphabeti
 | **Smart Auto-Group Overflow Prevention** | **Active (`overflow-only`)** | Whenever your installed apps + folders would exceed a single App Grid page (`itemsPerPage`, default 24) and create an overflow page, Coral inspects Freedesktop `.desktop` `Categories` and automatically groups enough apps into labeled folders (*Games*, *Office*, *Accessories*, *Utilities*, *System*, *Development*, *Media & Graphics*, *Internet & Social*, *Science & Docs*) to keep your entire App Grid on Page 1. |
 | **Alphabetical App Grid & Folder Contents** | **Active (`A -> Z`)** | Automatically sorts both the top-level App Grid and the icons inside every App Folder (`org.gnome.desktop.app-folders`), with instant `Z -> A` reverse mode and configurable folder placement (`Alphabetical`, `Start of Grid`, `End of Grid`). |
 | **1-Click Unpack Auto-Created & Right-Click App Actions** | **Built-in** | Right-click any app in the App Grid or Dash to exclude from auto-folders, uninstall system Flatpak apps in-place (`Flatpak.SystemHelper`), or remove user launchers (`~/.local/share/applications`), plus **Unpack Auto-Groups** in Prefs. |
-| **Show Pinned Favorites in App Grid** | **Configurable** | Optionally keep your pinned dock/dash favorite applications visible in their alphabetical spot inside the main App Grid. |
+| **Show Pinned Favorites in App Grid** | **Active** | Keep your pinned dock/dash favorite applications visible in their alphabetical spot inside the main App Grid by default. |
 | **Kelp & Reef App Folder Accent Border** | **Coral Red (`2px`, `24px` radius)** | Open App Folder popups feature a crisp accent border with 1-click presets (*Gruvbox Amber*, *Kelp Emerald*, *Ocean Cyan*, *Coral Red*) matching **Kelp** tiled windows and the **Reef** dock pill. |
 
 ---
 
 ## Quick Install
 
-Download `coral@studio2201.github.io.shell-extension.zip` from [**GitHub Releases (`v1.11.1`)**](https://github.com/studio2201/coral/releases/latest):
+Download `coral@studio2201.github.io.shell-extension.zip` from [**GitHub Releases (`v1.11.2`)**](https://github.com/studio2201/coral/releases/latest):
 
 ```bash
 gnome-extensions install --force coral@studio2201.github.io.shell-extension.zip
@@ -52,7 +52,7 @@ gnome-extensions prefs coral@studio2201.github.io
 | :--- | :--- |
 | **1. Grid & Auto-Groups** | **Smart Auto-Group to Prevent Overflow Page** toggle, **Auto-Group Strategy** (`Only When Needed to Stop Overflow Page` vs. `Always Group All Apps by Category`), **Target Icons Per Page** (`12–48`, default `24`), **Unpack Auto-Created Category Folders**, **Folder Placement** (`Alphabetical`, `Start of Grid`, `End of Grid`), **Sort Folder Contents Alphabetically** toggle, **Reverse Order (`Z -> A`)** toggle, **Show Pinned Favorites in App Grid** toggle, **Always Open App Grid on First Page** toggle, and **Reset to Coral Defaults**. |
 | **2. Folder Styling** | **Show App Folder Accent Border** toggle, **Accent Border Color** picker, **Quick Color Presets** (*Gruvbox Amber*, *Kelp Emerald*, *Ocean Cyan*, *Coral Red*), **Sync Color Across Suite** (`Sync Suite Color` across all installed Studio 2201 extensions), **Border Width** (`0–8 px`, default `2 px`), and **Border Corner Radius** (`0–36 px`, default `24 px`). |
-| **3. About & Support** | Release version (`v1.11.1`), `GPL-3.0-or-later` license & Stuart Hayhurst (`Alphabetical App Grid`) attribution, **Star Coral on GitHub**, **Tuition, Not Coffee — Help send my daughter to college**, **Project Website**, and **Report an Issue**. |
+| **3. About & Support** | Release version (`v1.11.2`), `GPL-3.0-or-later` license & Stuart Hayhurst (`Alphabetical App Grid`) attribution, **Star Coral on GitHub**, **Tuition, Not Coffee — Help send my daughter to college**, **Project Website**, and **Report an Issue**. |
 
 ---
 

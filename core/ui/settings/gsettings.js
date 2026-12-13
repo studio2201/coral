@@ -21,7 +21,7 @@ const SCHEMA_SPEC = Object.freeze({
         key: 'excluded-from-auto-group', type: 'strv', def: Object.freeze([]),
     }),
     reverse_order: Object.freeze({ key: 'reverse-order', type: 'bool', def: false }),
-    show_favorite_apps: Object.freeze({ key: 'show-favorite-apps', type: 'bool', def: false }),
+    show_favorite_apps: Object.freeze({ key: 'show-favorite-apps', type: 'bool', def: true }),
     reset_page_on_open: Object.freeze({ key: 'reset-page-on-open', type: 'bool', def: true }),
     show_folder_border: Object.freeze({ key: 'show-folder-border', type: 'bool', def: true }),
     tint_folder_icons: Object.freeze({ key: 'tint-folder-icons', type: 'bool', def: false }),

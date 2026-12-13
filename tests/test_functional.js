@@ -40,7 +40,7 @@ function create_test_workspace() {
 function verify_settings_and_clamping(s) {
     assert(s.folder_order_position() === 'alphabetical' && s.sort_folder_contents() && s.auto_group_overflow() &&
         s.auto_group_mode() === 'overflow-only' && s.max_items_per_page() === 24 && !s.reverse_order() &&
-        !s.show_favorite_apps() && s.reset_page_on_open() && s.show_folder_border() && s.grid_columns() === 0 &&
+        s.show_favorite_apps() && s.reset_page_on_open() && s.show_folder_border() && s.grid_columns() === 0 &&
         s.grid_rows() === 0 && s.sort_mode() === 'alphabetical' && s.excluded_from_auto_group().length === 0 &&
         !s.tint_folder_icons() && s.show_uninstall_in_menu() && FOLDER_POSITIONS.length === 3 &&
         AUTO_GROUP_MODES.length === 2 && SORT_MODES.length === 3 && BORDER_PRESETS.length === 4 &&

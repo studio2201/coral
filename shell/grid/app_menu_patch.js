@@ -16,18 +16,17 @@ const FLATPAK_SYS_BUS = 'org.freedesktop.Flatpak.SystemHelper';
 const FLATPAK_SYS_PATH = '/org/freedesktop/Flatpak/SystemHelper';
 
 export class AppMenuPatch {
-    constructor(injection_manager, settings, on_reconcile, app_display = null) {
+    constructor(injection_manager, settings, on_reconcile, app_display = null, on_app_removed = null) {
         this._injection_manager = injection_manager;
         this._settings = settings;
         this._on_reconcile = on_reconcile;
+        this._on_app_removed = on_app_removed;
         this._app_system = Shell.AppSystem.get_default();
         this._user_data_dir = GLib.get_user_data_dir();
         this._user_apps_dir = GLib.build_filenamev([this._user_data_dir, 'applications']);
         this._usr_readonly = this._check_usr_readonly();
         this._cancel = new Gio.Cancellable();
-        this._menus = new Set();
-        this._bound_menus = new Set();
-        this._active_dialogs = new Set();
+        for (const s of ['_menus', '_bound_menus', '_active_dialogs']) this[s] = new Set();
         this._destroyed = false;
         const self = this;
         injection_manager.overrideMethod(AppMenu.prototype, 'setApp', (orig) => function coral_set_app(app) {
@@ -86,11 +85,9 @@ export class AppMenuPatch {
             this._bound_menus.add(menu);
             menu.connectObject?.(
                 'destroy', () => this._cleanup_menu(menu),
-                'open-state-changed', (_m, open) => {
-                    if (open && menu._coral_uninstall_item) {
-                        this._sync_uninstall_state(menu, menu._coral_uninstall_item, menu._app);
-                    }
-                }, this,
+                'open-state-changed', (_m, open) => open && menu._coral_uninstall_item &&
+                    this._sync_uninstall_state(menu, menu._coral_uninstall_item, menu._app),
+                this,
             );
         }
         this._sync_item_state(item, app);
@@ -138,24 +135,24 @@ export class AppMenuPatch {
     _on_uninstall_activate(menu) {
         if (this._destroyed) return;
         const target = menu?._coral_uninstall_target;
-        const app_name = menu?._app?.get_name?.() || menu?._app?.get_id?.() || 'this app';
+        const app_id = menu?._app?.get_id?.() || '';
+        const app_name = menu?._app?.get_name?.() || app_id || 'this app';
         menu.close?.();
         if (!target || target.mode === 'none') return;
         if (target.mode === 'flatpak-system') {
             this._confirm_action(`Uninstall "${app_name}"?`,
                 `Removes Flatpak app ${target.flatpak_id} from this system.`, 'Uninstall',
-                () => this._uninstall_system_flatpak(app_name, target.ref));
+                () => this._uninstall_system_flatpak(app_name, target.ref, app_id));
         } else if (target.mode === 'trash-desktop') {
             this._confirm_action(`Remove "${app_name}" launcher?`, `Moves ${target.path} to Trash.`,
-                'Remove Launcher', () => this._trash_desktop_file(app_name, target.path));
+                'Remove Launcher', () => this._trash_desktop_file(app_name, target.path, app_id));
         } else if (target.mode === 'gnome-software') this._open_software_details(target.app_id);
     }
     _confirm_action(title_text, desc_text, confirm_label, on_confirm) {
         if (this._destroyed) return;
         const dialog = new ModalDialog.ModalDialog({ styleClass: 'prompt-dialog' });
-        const box = new St.BoxLayout({
-            style_class: 'message-dialog-content', orientation: Clutter.Orientation.VERTICAL, x_expand: true,
-        });
+        const box = new St.BoxLayout({ style_class: 'message-dialog-content',
+            orientation: Clutter.Orientation.VERTICAL, x_expand: true });
         for (const [cls, text] of [['title', title_text], ['description', desc_text]]) {
             const lbl = new St.Label({ style_class: `message-dialog-${cls}`, text });
             lbl.clutter_text.line_wrap = true;
@@ -185,7 +182,7 @@ export class AppMenuPatch {
                 }
             });
     }
-    _uninstall_system_flatpak(app_name, ref) {
+    _uninstall_system_flatpak(app_name, ref, app_id) {
         if (!ref) return;
         this._dbus_call(Gio.DBus.system, [FLATPAK_SYS_BUS, FLATPAK_SYS_PATH, FLATPAK_SYS_BUS, 'Uninstall'],
             new GLib.Variant('(uss)', [0, ref, '']), {
@@ -194,26 +191,30 @@ export class AppMenuPatch {
                 on_ok: (bus) => {
                     this._dbus_call(bus, [FLATPAK_SYS_BUS, FLATPAK_SYS_PATH, FLATPAK_SYS_BUS, 'PruneLocalRepo'],
                         new GLib.Variant('(us)', [0, '']), { timeout: 30000, warn: '[coral] Flatpak prune failed:' });
-                    Main.notify('Coral', `Uninstalled ${app_name}`);
+                    const kept = this._on_app_removed?.(app_id);
+                    this.refresh_all();
+                    Main.notify('Coral', kept
+                        ? `Uninstalled ${app_name} (Flatpak); built-in OS app remains` : `Uninstalled ${app_name}`);
                 },
             });
     }
     _open_software_details(app_id) {
         const params = build_software_details_params(app_id);
         if (!params) return;
-        const [action, detail_args] = params;
         Main.overview.hide();
         this._dbus_call(Gio.DBus.session, ['org.gnome.Software', '/org/gnome/Software', 'org.gtk.Actions', 'Activate'],
-            new GLib.Variant('(sava{sv})', [action, [new GLib.Variant('(ss)', detail_args)], {}]),
+            new GLib.Variant('(sava{sv})', [params[0], [new GLib.Variant('(ss)', params[1])], {}]),
             { warn: `[coral] GNOME Software details failed for ${app_id}:` });
     }
-    _trash_desktop_file(app_name, path) {
+    _trash_desktop_file(app_name, path, app_id) {
         if (!path || this._cancel.is_cancelled()) return;
         const cancel = this._cancel;
         Gio.File.new_for_path(path).trash_async(GLib.PRIORITY_DEFAULT, cancel, (source, res) => {
             if (cancel.is_cancelled()) return;
             try {
                 source.trash_finish(res);
+                this._on_app_removed?.(app_id);
+                this.refresh_all();
                 Main.notify('Coral', `Removed ${app_name} launcher`);
             } catch (err) {
                 if (!err?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
@@ -249,6 +250,6 @@ export class AppMenuPatch {
         for (const menu of [...this._bound_menus]) menu?.disconnectObject?.(this);
         for (const set of [this._menus, this._bound_menus]) set.clear();
         this._injection_manager?.restoreMethod?.(AppMenu.prototype, 'setApp');
-        this._injection_manager = this._app_system = this._settings = this._on_reconcile = null;
+        this._injection_manager = this._app_system = this._settings = this._on_reconcile = this._on_app_removed = null;
     }
 }

@@ -33,7 +33,7 @@
       <description>Sort applications and folders from Z to A instead of A to Z</description>
     </key>
     <key name="show-favorite-apps" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Show pinned favorite apps in App Grid</summary>
       <description>Display pinned favorite applications inside the main alphabetical App Grid</description>
     </key>
