@@ -236,17 +236,17 @@ function verify_density_sync(s) {
         s, true), s.reset_defaults(), best === 1 && lm.columns_per_page === 8), 'dens');
 }
 function verify_app_uninstall() {
-    const ud = '/home/alice/.local/share/applications', cls = AU.classify_uninstall_target, loc = `${ud}/custom.desktop`,
-        fp_s = '/var/lib/flatpak/exports/share/applications/a.desktop', sys = '/usr/share/applications/c.desktop',
-        fp_u = '/home/alice/.local/share/flatpak/exports/share/applications/b.desktop', par = AU.build_uninstall_dbus_params;
-    assert(cls('a.desktop', fp_s, ud, true).mode === 'gnome-software' && cls('a.desktop', fp_s, ud, true).label === 'Uninstall…'
-        && cls('b.desktop', fp_u, `${ud}/`, true).mode === 'gnome-software' && cls('c.desktop', sys, ud, true).mode ===
-        'gnome-software' && cls('custom.desktop', loc, `${ud}/`, false).mode === 'trash-desktop' && cls('custom.desktop', loc,
-        `${ud}/`, true).label === 'Remove Launcher…' && cls('custom.desktop', loc, ud, false).path === loc && cls('c.desktop',
-        sys, ud, false).mode === 'none' && cls('', loc, ud, true).mode === 'none' && cls('   ', loc, ud, true).mode === 'none'
-        && cls('x.desktop', `${ud}/flatpak/exports/x.desktop`, ud, true).mode === 'gnome-software' && !AU.is_user_local_desktop(
-        `${ud}-extra/x.desktop`, ud) && par('a.desktop')?.join(':') === 'uninstall:a.desktop' && par('') === null &&
-        par(null) === null, 'app uninstall');
+    const dd = '/home/a', ud = `${dd}/applications`, par = AU.parse_flatpak_ref, ro = { user_data_dir: dd, usr_readonly: true },
+        cls = AU.classify_uninstall_target, fp_u = `${dd}/flatpak/exports/share/applications/b.desktop`,
+        det = AU.build_software_details_params, loc = `${ud}/custom.desktop`, sys = '/usr/share/applications/c.desktop',
+        fp_s = '/var/lib/flatpak/exports/share/applications/a.desktop', ex_s = 'flatpak run --branch=stable --arch=x86_64 x.id';
+    const [t1, t2] = [cls('org.mozilla.firefox.desktop', fp_s, ud, true, { x_flatpak: 'org.mozilla.firefox',
+        exec_line: ex_s, ...ro }), cls('b.desktop', fp_u, ud, true, { exec_line: 'flatpak run --arch=x86_64 b.id', ...ro })];
+    assert(t1.mode === 'flatpak-system' && t1.ref === 'app/org.mozilla.firefox/x86_64/stable' && t1.label === 'Uninstall…'
+        && t2.mode === 'gnome-software' && t2.label === 'Uninstall in Software…' && cls('c.desktop', sys, ud, true, ro).mode
+        === 'none' && cls('c.desktop', sys, ud, true, { user_data_dir: dd, usr_readonly: false }).mode === 'gnome-software'
+        && cls('c.desktop', loc, `${ud}/`, false).mode === 'trash-desktop' && !par(fp_s, '..', ex_s, dd)
+        && !par(fp_s, 'a.b', '--arch=..', dd) && det('x')?.flat().join(':') === 'details:x:' && !det(' '), 'au');
 }
 const ws = create_test_workspace();
 (verify_settings_and_clamping(ws.settings), verify_density_sync(ws.settings), verify_grid_reconciler(ws.settings),
