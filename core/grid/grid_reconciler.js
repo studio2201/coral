@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Pure AppDisplay grid reconciliation, placeholder deduplication, and re-entrant redisplay runner.
 
+import { resolve_page_capacity } from './auto_grouper.js';
 import { MAX_COMPARISON_FOLDERS } from './grid_sorter.js';
 
 export function dedupe_loaded_apps(raw_apps, placeholder) {
@@ -71,7 +72,28 @@ export function handle_app_grid_open(state, app_display, settings, reorder_fn) {
     return true;
 }
 
-export function run_coral_redisplay(view, settings, folder_settings = null, style_dialog = null) {
+function sync_folder_icons_state(view, settings, style_dialog) {
+    if (!Array.isArray(view._folderIcons)) return;
+    for (let i = 0; i < view._folderIcons.length; i += 1) {
+        const f_icon = view._folderIcons[i];
+        if (!f_icon?.view) continue;
+        f_icon.view._redisplay();
+        if (!f_icon.view.deletingFolder && typeof f_icon.view.getAllItems === 'function') {
+            f_icon.visible = f_icon.view.getAllItems().length > 0;
+            f_icon.icon?.update?.();
+        }
+        if (f_icon._dialog && style_dialog) style_dialog(f_icon._dialog, settings);
+    }
+}
+
+export function run_coral_redisplay(
+    view,
+    settings,
+    folder_settings = null,
+    style_dialog = null,
+    get_sort_ctx = null,
+    sync_tints = null,
+) {
     if (!view?._grid || view._coral_suppress_redisplay) return;
     if (view._coral_redisplaying) {
         view._coral_redisplay_pending = true;
@@ -83,25 +105,20 @@ export function run_coral_redisplay(view, settings, folder_settings = null, styl
     view._coral_sort_opts = {
         folder_pos: settings.folder_order_position(),
         reverse: settings.reverse_order(),
+        sort_ctx: typeof get_sort_ctx === 'function' ? get_sort_ctx() : null,
     };
     try {
-        if (Array.isArray(view._folderIcons)) {
-            for (let i = 0; i < view._folderIcons.length; i += 1) {
-                const f_icon = view._folderIcons[i];
-                if (!f_icon?.view) continue;
-                f_icon.view._redisplay();
-                if (!f_icon.view.deletingFolder && typeof f_icon.view.getAllItems === 'function') {
-                    f_icon.visible = f_icon.view.getAllItems().length > 0;
-                    f_icon.icon?.update?.();
-                }
-                if (f_icon._dialog && style_dialog) style_dialog(f_icon._dialog, settings);
-            }
-        }
+        sync_folder_icons_state(view, settings, style_dialog);
         const current_apps = view._orderedItems.slice();
         const new_apps = dedupe_loaded_apps(view._loadApps(), view._placeholder)
             .sort((a, b) => view._compareItems(a, b));
+        if (typeof sync_tints === 'function') sync_tints(view, settings, false);
         const added_apps = reconcile_grid_diff(view, current_apps, new_apps);
-        const items_per_page = Math.max(1, view._grid.itemsPerPage || settings.max_items_per_page());
+        const cols = settings.grid_columns?.() ?? 0;
+        const rows = settings.grid_rows?.() ?? 0;
+        const items_per_page = (cols > 0 || rows > 0)
+            ? resolve_page_capacity(settings.max_items_per_page(), cols, rows)
+            : Math.max(1, view._grid.itemsPerPage || settings.max_items_per_page());
         for (let i = 0; i < new_apps.length; i += 1) {
             const icon = new_apps[i];
             const page = Math.floor(i / items_per_page);

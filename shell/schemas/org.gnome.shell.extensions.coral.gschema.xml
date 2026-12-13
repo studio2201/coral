@@ -69,5 +69,32 @@
       <summary>Apps merged by Coral into existing folders</summary>
       <description>JSON map of non-Coral folder IDs to app IDs added by Coral auto-grouping so Unpack Auto-Groups can restore them cleanly</description>
     </key>
+    <key name="grid-columns" type="i">
+      <range min="0" max="12"/>
+      <default>0</default>
+      <summary>Custom App Grid columns</summary>
+      <description>Number of columns per App Grid page (0 = GNOME automatic sizing, 2 to 12)</description>
+    </key>
+    <key name="grid-rows" type="i">
+      <range min="0" max="8"/>
+      <default>0</default>
+      <summary>Custom App Grid rows</summary>
+      <description>Number of rows per App Grid page (0 = GNOME automatic sizing, 2 to 8)</description>
+    </key>
+    <key name="sort-mode" type="s">
+      <default>'alphabetical'</default>
+      <summary>App Grid sort mode</summary>
+      <description>Sort mode for top-level App Grid items: alphabetical, most-used, or recently-installed</description>
+    </key>
+    <key name="excluded-from-auto-group" type="as">
+      <default>[]</default>
+      <summary>Apps excluded from Coral auto-folders</summary>
+      <description>Desktop IDs of applications kept at the top level of the App Grid and excluded from Coral auto-grouping</description>
+    </key>
+    <key name="tint-folder-icons" type="b">
+      <default>false</default>
+      <summary>Tint App Folder icons with accent color</summary>
+      <description>Apply a subtle accent color background tint to App Folder icons on the App Grid</description>
+    </key>
   </schema>
 </schemalist>

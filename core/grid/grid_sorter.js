@@ -24,16 +24,41 @@ function resolve_item_name(item) {
     return resolve_item_id(item);
 }
 
-export function compare_grid_items(item_a, item_b, folder_position = 'alphabetical', folder_ids = [], reverse = false) {
+function compare_items_by_mode(item_a, item_b, reverse, sort_ctx) {
+    const name_a = resolve_item_name(item_a);
+    const name_b = resolve_item_name(item_b);
+    const mode = sort_ctx?.mode || 'alphabetical';
+    if (mode === 'most-used' && typeof sort_ctx?.usage_compare === 'function') {
+        const cmp = Number(sort_ctx.usage_compare(resolve_item_id(item_a), resolve_item_id(item_b))) || 0;
+        if (cmp !== 0) return reverse ? -cmp : cmp;
+    } else if (mode === 'recently-installed' && sort_ctx?.mtime_map instanceof Map) {
+        const m_a = sort_ctx.mtime_map.get(resolve_item_id(item_a)) ?? 0;
+        const m_b = sort_ctx.mtime_map.get(resolve_item_id(item_b)) ?? 0;
+        if (m_a !== m_b) {
+            const cmp = m_b - m_a;
+            return reverse ? -cmp : cmp;
+        }
+    }
+    return alphabetical_compare(name_a, name_b, reverse);
+}
+
+export function compare_grid_items(
+    item_a,
+    item_b,
+    folder_position = 'alphabetical',
+    folder_ids = [],
+    reverse = false,
+    sort_ctx = null,
+) {
     const name_a = resolve_item_name(item_a);
     const name_b = resolve_item_name(item_b);
     const is_set = folder_ids instanceof Set;
     const is_arr = Array.isArray(folder_ids);
     if (folder_position === 'alphabetical' || (!is_set && !is_arr)) {
-        return alphabetical_compare(name_a, name_b, reverse);
+        return compare_items_by_mode(item_a, item_b, reverse, sort_ctx);
     }
     if ((is_set && folder_ids.size === 0) || (is_arr && folder_ids.length === 0)) {
-        return alphabetical_compare(name_a, name_b, reverse);
+        return compare_items_by_mode(item_a, item_b, reverse, sort_ctx);
     }
 
     const id_a = resolve_item_id(item_a);
@@ -53,11 +78,13 @@ export function compare_grid_items(item_a, item_b, folder_position = 'alphabetic
     }
 
     if (is_folder_a === is_folder_b) {
-        return alphabetical_compare(name_a, name_b, reverse);
+        return is_folder_a
+            ? alphabetical_compare(name_a, name_b, reverse)
+            : compare_items_by_mode(item_a, item_b, reverse, sort_ctx);
     }
     if (folder_position === 'start') return is_folder_a ? -1 : 1;
     if (folder_position === 'end') return is_folder_a ? 1 : -1;
-    return alphabetical_compare(name_a, name_b, reverse);
+    return compare_items_by_mode(item_a, item_b, reverse, sort_ctx);
 }
 
 export function sort_desktop_ids_by_name(desktop_ids, lookup_name_fn, reverse = false) {

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // AppDisplay method overrides, InjectionManager patcher, and folder dialog style sync.
 
+import Gio from 'gi://Gio';
 import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import { apply_folder_dialog_style, clear_folder_dialog_style } from '../../core/ui/folder_style.js';
 import { run_coral_redisplay } from '../../core/grid/grid_reconciler.js';
 import { alphabetical_compare, compare_grid_items } from '../../core/grid/grid_sorter.js';
+import { sync_folder_icon_tints } from './grid_density.js';
 
 function with_bypassed_is_favorite(favs, fn) {
     if (!favs) return fn();
@@ -29,15 +31,16 @@ function compare_folder_items(item_a, item_b, reverse) {
     return cmp !== 0 ? cmp : alphabetical_compare(item_a?.id, item_b?.id, reverse);
 }
 
-function build_compare_items_override(settings, folder_settings) {
+function build_compare_items_override(settings, folder_settings, get_sort_ctx = null) {
     return function coral_compare_items(item_a, item_b) {
         const opts = this._coral_sort_opts;
         const folder_pos = opts ? opts.folder_pos : settings.folder_order_position();
         const reverse = opts ? opts.reverse : settings.reverse_order();
+        const sort_ctx = opts?.sort_ctx ?? (typeof get_sort_ctx === 'function' ? get_sort_ctx() : null);
         const folder_ids = this._coral_folder_set instanceof Set
             ? this._coral_folder_set
             : folder_settings.get_strv('folder-children');
-        return compare_grid_items(item_a, item_b, folder_pos, folder_ids, reverse);
+        return compare_grid_items(item_a, item_b, folder_pos, folder_ids, reverse, sort_ctx);
     };
 }
 
@@ -75,9 +78,16 @@ function drag_begin_override(original_on_drag_begin, settings) {
     };
 }
 
-function build_redisplay_override(settings, folder_settings = null) {
+function build_redisplay_override(settings, folder_settings = null, get_sort_ctx = null) {
     return function coral_redisplay() {
-        run_coral_redisplay(this, settings, folder_settings, apply_folder_dialog_style);
+        run_coral_redisplay(
+            this,
+            settings,
+            folder_settings,
+            apply_folder_dialog_style,
+            get_sort_ctx,
+            sync_folder_icon_tints,
+        );
     };
 }
 
@@ -88,18 +98,39 @@ function add_folder_dialog_override(original_add_folder_dialog, settings) {
     };
 }
 
-export function patch_app_display(injection_manager, settings, folder_settings) {
+export function patch_app_display(injection_manager, settings, folder_settings, get_sort_ctx = null) {
     const app_proto = AppDisplay.AppDisplay.prototype;
     const fld_proto = AppDisplay.FolderView.prototype;
     const patches = [
-        [app_proto, '_compareItems', () => build_compare_items_override(settings, folder_settings)],
+        [app_proto, '_compareItems', () => build_compare_items_override(settings, folder_settings, get_sort_ctx)],
         [app_proto, '_loadApps', (orig) => build_load_apps_override(orig, settings)],
         [app_proto, '_onDragBegin', (orig) => drag_begin_override(orig, settings)],
-        [app_proto, '_redisplay', () => build_redisplay_override(settings, folder_settings)],
+        [app_proto, '_redisplay', () => build_redisplay_override(settings, folder_settings, get_sort_ctx)],
         [app_proto, 'addFolderDialog', (orig) => add_folder_dialog_override(orig, settings)],
         [fld_proto, '_loadApps', (orig) => folder_load_apps_override(orig, settings)],
     ];
     for (const [proto, method, factory] of patches) injection_manager.overrideMethod(proto, method, factory);
+}
+
+export function populate_mtime_cache(app_system, mtime_cache, installed = null) {
+    mtime_cache.clear();
+    const apps = installed ?? app_system.get_installed();
+    for (let i = 0; i < apps.length; i += 1) {
+        const info = apps[i];
+        let id = '';
+        try {
+            id = typeof info?.get_id === 'function' ? info.get_id() : '';
+            const path = typeof info?.get_filename === 'function' ? info.get_filename() : '';
+            if (!id || !path) continue;
+            const f_info = Gio.File.new_for_path(path).query_info(
+                'time::modified', Gio.FileQueryInfoFlags.NONE, null,
+            );
+            const dt = f_info.get_modification_date_time();
+            if (dt) mtime_cache.set(id, dt.to_unix());
+        } catch (_e) {
+            if (id) mtime_cache.set(id, 0);
+        }
+    }
 }
 
 export function sync_folder_dialogs_style(app_display, settings, clear = false) {

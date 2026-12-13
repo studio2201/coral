@@ -99,15 +99,27 @@ function build_assignments(candidates, mode, capacity, top_level_count) {
     return { assignments, remaining };
 }
 
+export function resolve_page_capacity(max_items_per_page, grid_columns = 0, grid_rows = 0) {
+    const cols = Math.max(0, Math.min(12, Math.round(Number(grid_columns) || 0)));
+    const rows = Math.max(0, Math.min(8, Math.round(Number(grid_rows) || 0)));
+    if (cols > 0 || rows > 0) {
+        const eff_cols = cols > 0 ? Math.max(2, cols) : 6;
+        const eff_rows = rows > 0 ? Math.max(2, rows) : 4;
+        return eff_cols * eff_rows;
+    }
+    return Math.max(12, Math.min(48, Math.round(Number(max_items_per_page) || 24)));
+}
+
 export function plan_overflow_grouping(
     loose_apps,
     existing_folders = [],
     page_capacity = 24,
     mode = 'overflow-only',
+    excluded_app_ids = [],
 ) {
     const safe_apps = Array.isArray(loose_apps) ? loose_apps.slice(0, MAX_GRID_APPS) : [];
     const safe_folders = Array.isArray(existing_folders) ? existing_folders.slice(0, MAX_FOLDERS) : [];
-    const capacity = Math.max(12, Math.min(48, Math.round(Number(page_capacity) || 24)));
+    const capacity = Math.max(1, Math.min(96, Math.round(Number(page_capacity) || 24)));
     const unique_apps = dedupe_unique_apps(safe_apps);
     const active_folders = select_active_folders(safe_folders);
     const top_level_count = unique_apps.length + active_folders.length;
@@ -121,7 +133,11 @@ export function plan_overflow_grouping(
         };
     }
 
-    const grouped_by_key = group_apps_by_bucket(unique_apps);
+    const excl_set = new Set(Array.isArray(excluded_app_ids) ? excluded_app_ids : []);
+    const groupable_apps = excl_set.size > 0
+        ? unique_apps.filter((app) => !excl_set.has(app.id))
+        : unique_apps;
+    const grouped_by_key = group_apps_by_bucket(groupable_apps);
     const candidates = sort_candidates_by_savings(build_grouping_candidates(grouped_by_key, safe_folders));
     const planned = build_assignments(candidates, mode, capacity, top_level_count);
 

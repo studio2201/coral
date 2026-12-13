@@ -8,11 +8,14 @@ import St from 'gi://St';
 import { InjectionManager } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as OverviewControls from 'resource:///org/gnome/shell/ui/overviewControls.js';
+import { resolve_page_capacity } from '../../core/grid/auto_grouper.js';
 import { handle_app_grid_open } from '../../core/grid/grid_reconciler.js';
 import { ExtensionSettings } from '../../core/ui/settings/gsettings.js';
+import { AppMenuPatch } from './app_menu_patch.js';
 import { apply_auto_grouping_if_needed, sort_all_folders } from './folder_sorter.js';
 import { create_folder_cache } from './folder_store.js';
-import { patch_app_display, sync_folder_dialogs_style } from './grid_redisplay.js';
+import { sync_folder_icon_tints, sync_grid_density } from './grid_density.js';
+import { patch_app_display, populate_mtime_cache, sync_folder_dialogs_style } from './grid_redisplay.js';
 
 export class GridManager {
     constructor(extension) {
@@ -21,26 +24,52 @@ export class GridManager {
         this.settings = new ExtensionSettings(this.ext_settings);
         this._injection_manager = new InjectionManager();
         this._app_system = Shell.AppSystem.get_default();
+        this._app_usage = Shell.AppUsage.get_default();
         this._controls = Main.overview._overview.controls;
         this._app_display = this._controls.appDisplay;
         this._shell_settings = global.settings;
         this._folder_settings = this._app_display._folderSettings;
         this._folder_cache = create_folder_cache();
+        this._mtime_cache = new Map();
+        this._mtime_dirty = true;
         this._currently_updating = false;
         this._dirty = true;
         this._reloading_theme = false;
         this._reorder_timeout_id = 0;
         this._current_style = null;
+        this._app_menu_patch = null;
 
         try {
             this.load_theme();
-            patch_app_display(this._injection_manager, this.settings, this._folder_settings);
+            sync_grid_density(this._app_display, this.settings, false);
+            patch_app_display(this._injection_manager, this.settings, this._folder_settings,
+                () => this._build_sort_ctx());
+            this._app_menu_patch = new AppMenuPatch(
+                this._injection_manager, this.settings, () => this._mark_dirty(), this._app_display,
+            );
             this._connect_listeners();
             this.reorder_grid();
         } catch (err) {
             this.destroy();
             throw err;
         }
+    }
+
+    _build_sort_ctx(installed = null) {
+        if (!this.settings) return null;
+        const mode = this.settings.sort_mode();
+        if (mode === 'most-used') {
+            const usage = this._app_usage;
+            return { mode, usage_compare: (a, b) => usage.compare(a, b) };
+        }
+        if (mode === 'recently-installed') {
+            if (this._mtime_dirty) {
+                populate_mtime_cache(this._app_system, this._mtime_cache, installed);
+                this._mtime_dirty = false;
+            }
+            return { mode, mtime_map: this._mtime_cache };
+        }
+        return { mode: 'alphabetical' };
     }
 
     load_theme() {
@@ -80,7 +109,10 @@ export class GridManager {
             this._folder_cache.prune(this._folder_settings.get_strv('folder-children'));
             if (!this._currently_updating) this._mark_dirty();
         }, this);
-        this._app_system.connectObject('installed-changed', () => this._mark_dirty(), this);
+        this._app_system.connectObject('installed-changed', () => {
+            this._mtime_dirty = true;
+            this._mark_dirty();
+        }, this);
         const style_keys = new Set([
             'show-folder-border', 'border-width', 'border-radius', 'border-color-rgba',
         ]);
@@ -88,7 +120,17 @@ export class GridManager {
             if (key === 'managed-folder-merges') return;
             if (style_keys.has(key)) {
                 sync_folder_dialogs_style(this._app_display, this.settings, false);
+                if (key === 'border-color-rgba') sync_folder_icon_tints(this._app_display, this.settings, false);
                 return;
+            }
+            if (key === 'tint-folder-icons') {
+                sync_folder_icon_tints(this._app_display, this.settings, false);
+                return;
+            }
+            if (key === 'grid-columns' || key === 'grid-rows') {
+                sync_grid_density(this._app_display, this.settings, false);
+            } else if (key === 'excluded-from-auto-group') {
+                this._app_menu_patch?.refresh();
             }
             this._mark_dirty();
         }, this);
@@ -127,28 +169,26 @@ export class GridManager {
                 const fav_set = this.settings.show_favorite_apps()
                     ? new Set()
                     : new Set(this._shell_settings.get_strv('favorite-apps'));
+                const page_cap = resolve_page_capacity(
+                    this.settings.max_items_per_page(), this.settings.grid_columns(), this.settings.grid_rows(),
+                );
                 apply_auto_grouping_if_needed(
-                    this._folder_settings,
-                    this._app_system,
-                    fav_set,
-                    this.settings.max_items_per_page(),
-                    this.settings.auto_group_mode(),
-                    this._folder_cache,
-                    this.settings,
-                    installed,
+                    this._folder_settings, this._app_system, fav_set, page_cap,
+                    this.settings.auto_group_mode(), this._folder_cache, this.settings, installed,
                 );
             }
             if (this.settings.sort_folder_contents()) {
                 sort_all_folders(
-                    this._folder_settings,
-                    this._app_system,
-                    this.settings.reverse_order(),
-                    this._folder_cache,
-                    installed,
+                    this._folder_settings, this._app_system,
+                    this.settings.reverse_order(), this._folder_cache, installed,
                 );
+            }
+            if (this.settings.sort_mode() === 'recently-installed' && this._mtime_dirty) {
+                this._build_sort_ctx(installed);
             }
             this._app_display._coral_suppress_redisplay = false;
             this._app_display._redisplay();
+            sync_folder_icon_tints(this._app_display, this.settings, false);
         } catch (err) {
             console.error(err);
         } finally {
@@ -188,6 +228,10 @@ export class GridManager {
         this._dirty = false;
         delete this._app_display._coral_suppress_redisplay;
         sync_folder_dialogs_style(this._app_display, this.settings, true);
+        sync_folder_icon_tints(this._app_display, this.settings, true);
+        sync_grid_density(this._app_display, this.settings, true);
+        this._app_menu_patch?.destroy();
+        this._app_menu_patch = null;
         this._injection_manager.clear();
         try {
             this._app_display._redisplay();
@@ -195,17 +239,15 @@ export class GridManager {
             console.warn('[coral] Failed to redisplay app grid during teardown:', err);
         }
         this.unload_theme();
+        this._mtime_cache.clear();
         this._folder_cache.clear();
         this.settings.destroy();
-        this._folder_cache = null;
-        this._injection_manager = null;
-        this._app_system = null;
-        this._controls = null;
-        this._app_display = null;
-        this._shell_settings = null;
-        this._folder_settings = null;
-        this.settings = null;
-        this.ext_settings = null;
-        this.extension = null;
+        for (const k of [
+            '_mtime_cache', '_folder_cache', '_injection_manager', '_app_usage', '_app_system',
+            '_controls', '_app_display', '_shell_settings', '_folder_settings', 'settings',
+            'ext_settings', 'extension',
+        ]) {
+            this[k] = null;
+        }
     }
 }
