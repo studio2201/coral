@@ -17,10 +17,8 @@ const FLATPAK_SYS_PATH = '/org/freedesktop/Flatpak/SystemHelper';
 
 export class AppMenuPatch {
     constructor(injection_manager, settings, on_reconcile, app_display = null, on_app_removed = null) {
-        this._injection_manager = injection_manager;
-        this._settings = settings;
-        this._on_reconcile = on_reconcile;
-        this._on_app_removed = on_app_removed;
+        Object.assign(this, { _injection_manager: injection_manager, _settings: settings,
+            _on_reconcile: on_reconcile, _on_app_removed: on_app_removed });
         this._app_system = Shell.AppSystem.get_default();
         this._user_data_dir = GLib.get_user_data_dir();
         this._user_apps_dir = GLib.build_filenamev([this._user_data_dir, 'applications']);
@@ -83,12 +81,8 @@ export class AppMenuPatch {
         this._menus.add(menu);
         if (!this._bound_menus.has(menu)) {
             this._bound_menus.add(menu);
-            menu.connectObject?.(
-                'destroy', () => this._cleanup_menu(menu),
-                'open-state-changed', (_m, open) => open && menu._coral_uninstall_item &&
-                    this._sync_uninstall_state(menu, menu._coral_uninstall_item, menu._app),
-                this,
-            );
+            menu.connectObject?.('destroy', () => this._cleanup_menu(menu), 'open-state-changed', (_m, open) => open &&
+                menu._coral_uninstall_item && this._sync_uninstall_state(menu, menu._coral_uninstall_item, menu._app), this);
         }
         this._sync_item_state(item, app);
         this._sync_uninstall_state(menu, u_item, app);
@@ -113,10 +107,9 @@ export class AppMenuPatch {
         const fresh_app = (app_id && this._app_system?.lookup_app(app_id)) || app;
         const info = fresh_app?.app_info ?? fresh_app?.get_app_info?.();
         const desktop_file = info?.get_filename?.() || '';
-        const x_flatpak = info?.get_string?.('X-Flatpak') || '';
-        const exec_line = info?.get_string?.('Exec') || '';
         const has_sw = Boolean(this._app_system?.lookup_app('org.gnome.Software.desktop'));
-        const env = { x_flatpak, exec_line, user_data_dir: this._user_data_dir, usr_readonly: this._usr_readonly };
+        const env = { x_flatpak: info?.get_string?.('X-Flatpak') || '', exec_line: info?.get_string?.('Exec') || '',
+            user_data_dir: this._user_data_dir, usr_readonly: this._usr_readonly };
         const target = classify_uninstall_target(app_id, desktop_file, this._user_apps_dir, has_sw, env);
         menu._coral_uninstall_target = target;
         item.visible = target.mode !== 'none';
@@ -172,31 +165,36 @@ export class AppMenuPatch {
         conn.call(dest, path, iface, method, args, null, opts.flags ?? Gio.DBusCallFlags.NONE,
             opts.timeout ?? -1, cancel, (bus, res) => {
                 if (cancel.is_cancelled()) return;
+                let ok = false;
                 try {
                     bus.call_finish(res);
-                    opts.on_ok?.(bus);
+                    ok = true;
                 } catch (err) {
                     if (err?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) return;
                     console.warn(opts.warn, err);
                     if (opts.notify_err) Main.notify('Coral', opts.notify_err);
                 }
+                if (ok) opts.on_ok?.(bus);
+                opts.on_done?.(bus, ok);
             });
+    }
+    _sys_helper(bus, method, variant, opts) {
+        this._dbus_call(bus, [FLATPAK_SYS_BUS, FLATPAK_SYS_PATH, FLATPAK_SYS_BUS, method], variant, {
+            flags: Gio.DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION, ...opts });
     }
     _uninstall_system_flatpak(app_name, ref, app_id) {
         if (!ref) return;
-        this._dbus_call(Gio.DBus.system, [FLATPAK_SYS_BUS, FLATPAK_SYS_PATH, FLATPAK_SYS_BUS, 'Uninstall'],
-            new GLib.Variant('(uss)', [0, ref, '']), {
-                flags: Gio.DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION, timeout: 120000,
-                warn: `[coral] Flatpak uninstall failed for ${ref}:`, notify_err: `Could not uninstall ${app_name}`,
-                on_ok: (bus) => {
-                    this._dbus_call(bus, [FLATPAK_SYS_BUS, FLATPAK_SYS_PATH, FLATPAK_SYS_BUS, 'PruneLocalRepo'],
-                        new GLib.Variant('(us)', [0, '']), { timeout: 30000, warn: '[coral] Flatpak prune failed:' });
+        const us0 = new GLib.Variant('(us)', [0, '']);
+        this._sys_helper(Gio.DBus.system, 'Uninstall', new GLib.Variant('(uss)', [0, ref, '']), { timeout: 120000,
+            warn: `[coral] Flatpak uninstall failed for ${ref}:`, notify_err: `Could not uninstall ${app_name}`,
+            on_ok: (bus) => this._sys_helper(bus, 'RunTriggers', us0, { timeout: 30000,
+                warn: '[coral] Flatpak triggers failed:', on_done: () => {
+                    this._sys_helper(bus, 'PruneLocalRepo', us0, { timeout: 30000, warn: '[coral] Flatpak prune failed:' });
                     const kept = this._on_app_removed?.(app_id);
                     this.refresh_all();
-                    Main.notify('Coral', kept
-                        ? `Uninstalled ${app_name} (Flatpak); built-in OS app remains` : `Uninstalled ${app_name}`);
-                },
-            });
+                    Main.notify('Coral', kept ? `Uninstalled ${app_name} (Flatpak); built-in OS app remains`
+                        : `Uninstalled ${app_name}`);
+                } }) });
     }
     _open_software_details(app_id) {
         const params = build_software_details_params(app_id);
