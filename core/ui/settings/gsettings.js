@@ -25,6 +25,7 @@ const SCHEMA_SPEC = Object.freeze({
     reset_page_on_open: Object.freeze({ key: 'reset-page-on-open', type: 'bool', def: true }),
     show_folder_border: Object.freeze({ key: 'show-folder-border', type: 'bool', def: true }),
     tint_folder_icons: Object.freeze({ key: 'tint-folder-icons', type: 'bool', def: false }),
+    show_uninstall_in_menu: Object.freeze({ key: 'show-uninstall-in-menu', type: 'bool', def: true }),
     border_width: Object.freeze({ key: 'border-width', type: 'int', min: 0, max: 8, def: 2 }),
     border_radius: Object.freeze({ key: 'border-radius', type: 'int', min: 0, max: 36, def: 24 }),
     border_color_rgba: Object.freeze({ key: 'border-color-rgba', type: 'rgba', def: 'rgb(255,0,0)' }),

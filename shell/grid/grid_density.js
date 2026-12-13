@@ -83,7 +83,7 @@ export function sync_folder_icon_tints(app_display, settings, clear = false) {
     }
     for (let i = 0; i < folder_icons.length; i += 1) {
         const icon = folder_icons[i]?.icon;
-        if (!icon || icon.is_destroyed?.()) continue;
+        if (!icon) continue;
         if (!enabled) {
             if (icon._coral_orig_style !== undefined) {
                 icon.set_style(icon._coral_orig_style ?? null);

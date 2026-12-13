@@ -127,10 +127,14 @@ export class GridManager {
                 sync_folder_icon_tints(this._app_display, this.settings, false);
                 return;
             }
+            if (key === 'show-uninstall-in-menu') {
+                this._app_menu_patch?.refresh_all();
+                return;
+            }
             if (key === 'grid-columns' || key === 'grid-rows') {
                 sync_grid_density(this._app_display, this.settings, false);
             } else if (key === 'excluded-from-auto-group') {
-                this._app_menu_patch?.refresh();
+                this._app_menu_patch?.refresh_all();
             }
             this._mark_dirty();
         }, this);
@@ -242,11 +246,8 @@ export class GridManager {
         this._mtime_cache.clear();
         this._folder_cache.clear();
         this.settings.destroy();
-        for (const k of [
-            '_mtime_cache', '_folder_cache', '_injection_manager', '_app_usage', '_app_system',
-            '_controls', '_app_display', '_shell_settings', '_folder_settings', 'settings',
-            'ext_settings', 'extension',
-        ]) {
+        for (const k of ['_mtime_cache', '_folder_cache', '_injection_manager', '_app_usage', '_app_system',
+            '_controls', '_app_display', '_shell_settings', '_folder_settings', 'settings', 'ext_settings', 'extension']) {
             this[k] = null;
         }
     }

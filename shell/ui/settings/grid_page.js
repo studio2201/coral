@@ -99,6 +99,9 @@ const SORTING_SWITCH_ROWS = Object.freeze([
     Object.freeze({ id: 'rst_sw', title: 'Always Open App Grid on First Page',
         subtitle: 'Reset the App Grid to Page 1 whenever the Overview App Grid is opened',
         get: 'reset_page_on_open', set: 'set_reset_page_on_open' }),
+    Object.freeze({ id: 'uni_sw', title: 'Show Uninstall Option in App Menus',
+        subtitle: 'Add Uninstall or Remove Launcher to right-click menus in the App Grid and Dash',
+        get: 'show_uninstall_in_menu', set: 'set_show_uninstall_in_menu' }),
 ]);
 
 function build_sorting_group(settings, state) {
@@ -199,14 +202,14 @@ function build_excluded_group(settings) {
 
 function wire_grid_sync(ext_settings, settings, signals, widgets, state, rebuild_excluded) {
     const { ag_sw, mode_combo, cap_spin, cols_spin, rows_spin, sm_combo, pos_combo,
-        sfc_sw, rev_sw, fav_sw, rst_sw } = widgets;
+        sfc_sw, rev_sw, fav_sw, rst_sw, uni_sw } = widgets;
     const sync_grid = () => {
         if (state.syncing) return;
         state.syncing = true;
         try {
             const sw_pairs = [
-                [ag_sw, 'auto_group_overflow'], [sfc_sw, 'sort_folder_contents'],
-                [rev_sw, 'reverse_order'], [fav_sw, 'show_favorite_apps'], [rst_sw, 'reset_page_on_open'],
+                [ag_sw, 'auto_group_overflow'], [sfc_sw, 'sort_folder_contents'], [rev_sw, 'reverse_order'],
+                [fav_sw, 'show_favorite_apps'], [rst_sw, 'reset_page_on_open'], [uni_sw, 'show_uninstall_in_menu'],
             ];
             for (const [sw, fn] of sw_pairs) if (sw.active !== settings[fn]()) sw.active = settings[fn]();
             for (const [sp, fn] of [
@@ -227,7 +230,7 @@ function wire_grid_sync(ext_settings, settings, signals, widgets, state, rebuild
     const keys = [
         'auto-group-overflow', 'auto-group-mode', 'max-items-per-page', 'grid-columns', 'grid-rows',
         'sort-mode', 'folder-order-position', 'sort-folder-contents', 'reverse-order',
-        'show-favorite-apps', 'reset-page-on-open',
+        'show-favorite-apps', 'reset-page-on-open', 'show-uninstall-in-menu',
     ];
     for (const k of keys) signals.push([ext_settings, ext_settings.connect(`changed::${k}`, sync_grid)]);
     signals.push([ext_settings, ext_settings.connect('changed::excluded-from-auto-group', rebuild_excluded)]);

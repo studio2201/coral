@@ -63,6 +63,8 @@ function verify_page_rules_and_lint(js_files, dirs) {
             for (const sym of legacy) {
                 assert(!content.includes(sym), `Forbidden legacy symbol '${sym}' in ${file}`);
             }
+            const stripped = lines.map((l) => l.split('//')[0]).join('\n');
+            assert(!/St\.BoxLayout\s*\(\s*\{[^}]*\bvertical\s*:/s.test(stripped), `Forbidden vertical: in ${file}`);
         }
         for (let idx = 0; idx < lines.length; idx += 1) {
             const raw = lines[idx];
@@ -70,6 +72,7 @@ function verify_page_rules_and_lint(js_files, dirs) {
             const code = raw.split('//')[0];
             assert(raw.length <= 128, `Line ${ln} of ${file} exceeds 128 chars (${raw.length})`);
             if (!is_code(file)) continue;
+            assert(!code.includes('.is_destroyed'), `Forbidden .is_destroyed in ${file}:${ln}`);
             assert(
                 !code.trimStart().startsWith('var ') && !code.includes(' var ') && !code.includes('(var '),
                 `Forbidden var in ${file}:${ln}`,
@@ -83,6 +86,10 @@ function verify_page_rules_and_lint(js_files, dirs) {
             }
         }
     }
+    verify_dir_density(dirs);
+}
+
+function verify_dir_density(dirs) {
     for (const dir_path of dirs) {
         const enumerator = Gio.File.new_for_path(dir_path).enumerate_children(
             'standard::name', Gio.FileQueryInfoFlags.NONE, null,
@@ -110,10 +117,12 @@ function verify_boundaries_and_invariants() {
         'shell/prefs.js', 'core/grid/grid_sorter.js', 'core/grid/category_catalog.js',
         'core/grid/auto_grouper.js', 'core/grid/grid_reconciler.js',
         'shell/grid/folder_store.js', 'shell/grid/folder_sorter.js',
-        'core/ui/folder_style.js', 'core/ui/settings/gsettings.js', 'shell/ui/settings/color.js',
-        'shell/ui/settings/prefs_pages.js', 'shell/ui/settings/folder_page.js',
+        'core/ui/folder_style.js', 'core/ui/app_uninstall.js', 'core/ui/settings/gsettings.js',
+        'shell/ui/settings/color.js', 'shell/ui/settings/prefs_pages.js', 'shell/ui/settings/folder_page.js',
         'shell/ui/settings/about_page.js', 'shell/ui/settings/grid_page.js',
     ];
+    const app_uninstall_src = read_text(GLib.build_filenamev([REPO_ROOT, 'core/ui/app_uninstall.js']));
+    assert(!app_uninstall_src.includes('gi://'), 'core/ui/app_uninstall.js must have zero GI imports');
     const compositor_only = ['gi://Meta', 'gi://Clutter', 'gi://St', 'gi://Shell', 'resource:///org/gnome/shell/'];
     for (const rel of shared) {
         for (const raw of read_text(GLib.build_filenamev([REPO_ROOT, rel])).split('\n')) {
@@ -142,7 +151,7 @@ function verify_boundaries_and_invariants() {
         'Derived from Alphabetical App Grid by Stuart Hayhurst',
         '[coral] reorder-grid', 'this._injection_manager.clear()', 'dissolve_coral_folders',
         '"51"', '"settings-schema": "org.gnome.shell.extensions.coral"',
-        'name="auto-group-overflow"', 'name="folder-order-position"', '1.9.0',
+        'name="auto-group-overflow"', 'name="folder-order-position"', 'name="show-uninstall-in-menu"', '1.10.0',
         '"name": "Studio 2201: Coral (App Grid)"', 'Sync Color Across Suite', 'sync_color_across_suite',
         'this.unload_theme()', 'load_stylesheet(file)', 'Support &amp; Community',
         'build_folder_styling_page', 'build_about_page', 'build_grid_and_autogroups_page',

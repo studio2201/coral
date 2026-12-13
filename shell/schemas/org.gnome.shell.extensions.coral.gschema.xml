@@ -96,5 +96,10 @@
       <summary>Tint App Folder icons with accent color</summary>
       <description>Apply a subtle accent color background tint to App Folder icons on the App Grid</description>
     </key>
+    <key name="show-uninstall-in-menu" type="b">
+      <default>true</default>
+      <summary>Show Uninstall / Remove Launcher in app menus</summary>
+      <description>Add an Uninstall or Remove Launcher item to application right-click context menus in the App Grid and Dash</description>
+    </key>
   </schema>
 </schemalist>
