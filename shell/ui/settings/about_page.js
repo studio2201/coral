@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Libadwaita About & Support preferences page: Coral release, license, and community links.
+// Libadwaita About & Support preferences page: Grid release, license, and community links.
 
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
@@ -20,7 +20,7 @@ function add_link_row(group, title, subtitle, button_label, url, fallback_url = 
                 if (fallback_url) {
                     new Gtk.UriLauncher({ uri: fallback_url }).launch(win, null, null);
                 } else {
-                    console.warn(`[coral] Failed to open URI '${url}':`, err);
+                    console.warn(`[grid] Failed to open URI '${url}':`, err);
                 }
             }
         });
@@ -32,13 +32,13 @@ function add_link_row(group, title, subtitle, button_label, url, fallback_url = 
 
 function build_header_group(version_name) {
     const header_group = new Adw.PreferencesGroup({
-        title: 'Coral — Alphabetical App Grid &amp; Smart Auto-Folder Organizer',
+        title: 'Grid — Alphabetical App Grid &amp; Smart Auto-Folder Organizer',
         description: 'Keeps the GNOME 51 App Grid and App Folders in alphabetical order and automatically ' +
             'groups overflow apps into labeled category folders.',
     });
 
     const ver_row = new Adw.ActionRow({
-        title: 'Coral Release Version',
+        title: 'Grid Release Version',
         subtitle: 'Zero-subprocess, zero-telemetry Wayland App Grid organizer for GNOME Shell',
     });
     const clean_ver = String(version_name || '1.11.3').replace(/^v/, '');
@@ -61,16 +61,16 @@ function build_header_group(version_name) {
 function build_support_group() {
     const support_group = new Adw.PreferencesGroup({
         title: 'Support &amp; Community',
-        description: 'If Coral improves your daily workflow alongside Kelp, Reef, Seabed, and Shoal, starring ' +
+        description: 'If Grid improves your daily workflow alongside Tile, Dock, Desk, and Tray, starring ' +
             'the repository or sponsoring development helps keep GNOME 51 support fast and rock-solid.',
     });
 
     add_link_row(
         support_group,
-        'Star Coral on GitHub',
-        'Star studio2201/coral to help other GNOME &amp; Linux users discover Coral',
+        'Star Grid on GitHub',
+        'Star studio2201/grid to help other GNOME &amp; Linux users discover Grid',
         'Star on GitHub',
-        'https://github.com/studio2201/coral',
+        'https://github.com/studio2201/grid',
     );
     add_link_row(
         support_group,
@@ -78,21 +78,21 @@ function build_support_group() {
         "Skip the coffee — 100% of sponsorships go toward my daughter's college &amp; future fund",
         'Tuition, Not Coffee',
         'https://ubermetroid.github.io/tuition-not-coffee',
-        'https://github.com/studio2201/coral',
+        'https://github.com/studio2201/grid',
     );
     add_link_row(
         support_group,
         'Project Website &amp; Documentation',
-        'Explore the Coral feature guide, smart auto-group overview, and configuration reference',
+        'Explore the Grid feature guide, smart auto-group overview, and configuration reference',
         'Open Website',
-        'https://studio2201.github.io/coral/',
+        'https://studio2201.github.io/grid/',
     );
     add_link_row(
         support_group,
         'Report an Issue or Request a Feature',
         'Found a bug or have a feature request? Open an issue on GitHub',
         'Report Issue',
-        'https://github.com/studio2201/coral/issues',
+        'https://github.com/studio2201/grid/issues',
     );
     return support_group;
 }

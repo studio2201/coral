@@ -22,8 +22,8 @@ export function apply_folder_dialog_style(dialog, settings) {
     }
     const view_box = dialog._viewBox;
     if (!view_box) return;
-    if (view_box._coral_orig_style === undefined) {
-        view_box._coral_orig_style = view_box.get_style();
+    if (view_box._grid_orig_style === undefined) {
+        view_box._grid_orig_style = view_box.get_style();
     }
     const css = build_folder_dialog_css(
         true,
@@ -32,20 +32,20 @@ export function apply_folder_dialog_style(dialog, settings) {
         settings.border_color_rgba(),
         true,
     );
-    if (view_box._coral_applied_style !== css) {
+    if (view_box._grid_applied_style !== css) {
         view_box.set_style(css);
-        view_box._coral_applied_style = css;
-        view_box.add_style_class_name('coral-folder-dialog');
+        view_box._grid_applied_style = css;
+        view_box.add_style_class_name('grid-folder-dialog');
     }
 }
 
 export function clear_folder_dialog_style(dialog) {
     const view_box = dialog?._viewBox;
     if (!view_box) return;
-    if (view_box._coral_orig_style !== undefined) {
-        view_box.set_style(view_box._coral_orig_style ?? null);
-        delete view_box._coral_orig_style;
+    if (view_box._grid_orig_style !== undefined) {
+        view_box.set_style(view_box._grid_orig_style ?? null);
+        delete view_box._grid_orig_style;
     }
-    delete view_box._coral_applied_style;
-    view_box.remove_style_class_name('coral-folder-dialog');
+    delete view_box._grid_applied_style;
+    view_box.remove_style_class_name('grid-folder-dialog');
 }

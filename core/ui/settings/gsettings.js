@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Data-driven GSettings wrapper for Coral App Grid, Smart Auto-Groups, and App Folder styling.
+// Data-driven GSettings wrapper for Grid App Grid, Smart Auto-Groups, and App Folder styling.
 
 import { format_rgba, parse_rgba } from '../../../shell/ui/settings/color.js';
 

@@ -6,7 +6,7 @@ import GioUnix from 'gi://GioUnix';
 import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import { apply_folder_dialog_style, clear_folder_dialog_style } from '../../core/ui/folder_style.js';
-import { run_coral_redisplay } from '../../core/grid/grid_reconciler.js';
+import { run_grid_redisplay } from '../../core/grid/grid_reconciler.js';
 import { alphabetical_compare, compare_grid_items } from '../../core/grid/grid_sorter.js';
 import { sync_folder_icon_tints } from './grid_density.js';
 
@@ -34,13 +34,13 @@ function compare_folder_items(item_a, item_b, reverse) {
 }
 
 function build_compare_items_override(settings, folder_settings, get_sort_ctx = null) {
-    return function coral_compare_items(item_a, item_b) {
-        const opts = this._coral_sort_opts;
+    return function grid_compare_items(item_a, item_b) {
+        const opts = this._grid_sort_opts;
         const folder_pos = opts ? opts.folder_pos : settings.folder_order_position();
         const reverse = opts ? opts.reverse : settings.reverse_order();
         const sort_ctx = opts?.sort_ctx ?? (typeof get_sort_ctx === 'function' ? get_sort_ctx() : null);
-        const folder_ids = this._coral_folder_set instanceof Set
-            ? this._coral_folder_set
+        const folder_ids = this._grid_folder_set instanceof Set
+            ? this._grid_folder_set
             : folder_settings.get_strv('folder-children');
         return compare_grid_items(item_a, item_b, folder_pos, folder_ids, reverse, sort_ctx);
     };
@@ -65,7 +65,7 @@ function filter_pending_removed(view, items, pending_removed) {
 }
 
 function build_load_apps_override(original_load_apps, settings, pending_removed = null) {
-    return function coral_load_apps() {
+    return function grid_load_apps() {
         const items = settings.show_favorite_apps()
             ? with_bypassed_is_favorite(this._appFavorites, () => original_load_apps.call(this))
             : original_load_apps.call(this);
@@ -74,7 +74,7 @@ function build_load_apps_override(original_load_apps, settings, pending_removed 
 }
 
 function folder_load_apps_override(original_load_apps, settings, pending_removed = null) {
-    return function coral_folder_load_apps() {
+    return function grid_folder_load_apps() {
         let items = settings.show_favorite_apps()
             ? with_bypassed_is_favorite(this._appFavorites, () => original_load_apps.call(this))
             : original_load_apps.call(this);
@@ -89,7 +89,7 @@ function folder_load_apps_override(original_load_apps, settings, pending_removed
 }
 
 function drag_begin_override(original_on_drag_begin, settings) {
-    return function coral_on_drag_begin(overview, source) {
+    return function grid_on_drag_begin(overview, source) {
         if (settings.show_favorite_apps() && source && this._items.get(source.id) === source) {
             return with_bypassed_is_favorite(
                 this._appFavorites,
@@ -101,8 +101,8 @@ function drag_begin_override(original_on_drag_begin, settings) {
 }
 
 function build_redisplay_override(settings, folder_settings = null, get_sort_ctx = null) {
-    return function coral_redisplay() {
-        run_coral_redisplay(
+    return function grid_redisplay() {
+        run_grid_redisplay(
             this,
             settings,
             folder_settings,
@@ -114,7 +114,7 @@ function build_redisplay_override(settings, folder_settings = null, get_sort_ctx
 }
 
 function add_folder_dialog_override(original_add_folder_dialog, settings) {
-    return function coral_add_folder_dialog(dialog) {
+    return function grid_add_folder_dialog(dialog) {
         original_add_folder_dialog.call(this, dialog);
         apply_folder_dialog_style(dialog, settings);
     };

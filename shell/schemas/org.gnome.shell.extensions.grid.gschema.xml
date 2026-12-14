@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<schemalist gettext-domain="coral@studio2201.github.io">
-  <schema id="org.gnome.shell.extensions.coral" path="/org/gnome/shell/extensions/coral/">
+<schemalist gettext-domain="grid@studio2201.github.io">
+  <schema id="org.gnome.shell.extensions.grid" path="/org/gnome/shell/extensions/grid/">
     <key name="folder-order-position" type="s">
       <default>'alphabetical'</default>
       <summary>Position of ordered folders</summary>
@@ -45,7 +45,7 @@
     <key name="show-folder-border" type="b">
       <default>true</default>
       <summary>Show accent border around open App Folder popups</summary>
-      <description>Draw a high-contrast accent border around open App Folder dialogs matching Kelp and Reef</description>
+      <description>Draw a high-contrast accent border around open App Folder dialogs matching Tile and Dock</description>
     </key>
     <key name="border-width" type="i">
       <range min="0" max="8"/>
@@ -66,8 +66,8 @@
     </key>
     <key name="managed-folder-merges" type="s">
       <default>'{}'</default>
-      <summary>Apps merged by Coral into existing folders</summary>
-      <description>JSON map of non-Coral folder IDs to app IDs added by Coral auto-grouping so Unpack Auto-Groups can restore them cleanly</description>
+      <summary>Apps merged by Grid into existing folders</summary>
+      <description>JSON map of non-Grid folder IDs to app IDs added by Grid auto-grouping so Unpack Auto-Groups can restore them cleanly</description>
     </key>
     <key name="grid-columns" type="i">
       <range min="0" max="12"/>
@@ -88,8 +88,8 @@
     </key>
     <key name="excluded-from-auto-group" type="as">
       <default>[]</default>
-      <summary>Apps excluded from Coral auto-folders</summary>
-      <description>Desktop IDs of applications kept at the top level of the App Grid and excluded from Coral auto-grouping</description>
+      <summary>Apps excluded from Grid auto-folders</summary>
+      <description>Desktop IDs of applications kept at the top level of the App Grid and excluded from Grid auto-grouping</description>
     </key>
     <key name="tint-folder-icons" type="b">
       <default>false</default>

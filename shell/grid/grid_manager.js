@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Coral App Grid lifecycle coordinator, InjectionManager patcher, and named timer manager.
+// Grid App Grid lifecycle coordinator, InjectionManager patcher, and named timer manager.
 
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
@@ -96,7 +96,7 @@ export class GridManager {
             const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
             if (theme) theme.unload_stylesheet(this._current_style);
         } catch (err) {
-            console.warn('[coral] Failed to unload stylesheet:', err);
+            console.warn('[grid] Failed to unload stylesheet:', err);
         }
         this._current_style = null;
     }
@@ -167,7 +167,7 @@ export class GridManager {
         if (!this._app_display || !this.settings) return;
         this._currently_updating = true;
         this._dirty = false;
-        this._app_display._coral_suppress_redisplay = true;
+        this._app_display._grid_suppress_redisplay = true;
         try {
             let installed = null;
             const need_list = this.settings.auto_group_overflow() || this._pending_removed.size > 0;
@@ -193,13 +193,13 @@ export class GridManager {
             if (this.settings.sort_mode() === 'recently-installed' && this._mtime_dirty) {
                 this._build_sort_ctx(installed);
             }
-            this._app_display._coral_suppress_redisplay = false;
+            this._app_display._grid_suppress_redisplay = false;
             this._app_display._redisplay();
             sync_folder_icon_tints(this._app_display, this.settings, false);
         } catch (err) {
             console.error(err);
         } finally {
-            if (this._app_display) this._app_display._coral_suppress_redisplay = false;
+            if (this._app_display) this._app_display._grid_suppress_redisplay = false;
             this._currently_updating = false;
         }
     }
@@ -214,7 +214,7 @@ export class GridManager {
             this._run_reorder_pass();
             return GLib.SOURCE_REMOVE;
         });
-        GLib.Source.set_name_by_id(this._reorder_timeout_id, '[coral] reorder-grid');
+        GLib.Source.set_name_by_id(this._reorder_timeout_id, '[grid] reorder-grid');
     }
     destroy() {
         Main.overview.disconnectObject(this);
@@ -230,7 +230,7 @@ export class GridManager {
         }
         this._currently_updating = false;
         this._dirty = false;
-        delete this._app_display._coral_suppress_redisplay;
+        delete this._app_display._grid_suppress_redisplay;
         sync_folder_dialogs_style(this._app_display, this.settings, true);
         sync_folder_icon_tints(this._app_display, this.settings, true);
         sync_grid_density(this._app_display, this.settings, true);
@@ -240,7 +240,7 @@ export class GridManager {
         try {
             this._app_display._redisplay();
         } catch (err) {
-            console.warn('[coral] Failed to redisplay app grid during teardown:', err);
+            console.warn('[grid] Failed to redisplay app grid during teardown:', err);
         }
         this.unload_theme();
         this._pending_removed.clear();

@@ -4,7 +4,7 @@ import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import * as AG from '../core/grid/auto_grouper.js';
 import * as CC from '../core/grid/category_catalog.js';
-import { apply_auto_grouping_if_needed, dissolve_coral_folders, sort_all_folders } from '../shell/grid/folder_sorter.js';
+import { apply_auto_grouping_if_needed, dissolve_grid_folders, sort_all_folders } from '../shell/grid/folder_sorter.js';
 import * as FS from '../shell/grid/folder_store.js';
 import * as GR from '../core/grid/grid_reconciler.js';
 import { MAX_GRID_APPS, alphabetical_compare, compare_grid_items, sort_desktop_ids_by_name } from '../core/grid/grid_sorter.js';
@@ -21,13 +21,13 @@ const REPO_ROOT = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent(
     should_show: () => true, get_categories: () => cats });
 function assert(cond, msg) { if (!cond) throw new Error(`Verification failed: ${msg}`); }
 function create_test_workspace() {
-    const tmp_dir = GLib.dir_make_tmp('coral-verify-XXXXXX'), xml = 'org.gnome.shell.extensions.coral.gschema.xml',
+    const tmp_dir = GLib.dir_make_tmp('grid-verify-XXXXXX'), xml = 'org.gnome.shell.extensions.grid.gschema.xml',
         dst_xml = gfile(tmp_dir, xml), mem = Gio.memory_settings_backend_new(), suite_dir = GLib.build_filenamev([tmp_dir,
-        'coral@studio2201.github.io', 'schemas']), suite_comp = gfile(suite_dir, 'gschemas.compiled');
+        'grid@studio2201.github.io', 'schemas']), suite_comp = gfile(suite_dir, 'gschemas.compiled');
     (gfile(REPO_ROOT, 'shell', 'schemas', xml).copy(dst_xml, Gio.FileCopyFlags.OVERWRITE, null, null), assert(
         Gio.Subprocess.new(['glib-compile-schemas', tmp_dir], Gio.SubprocessFlags.NONE).wait_check(null), 'schema'));
     const src = Gio.SettingsSchemaSource.new_from_directory(tmp_dir, Gio.SettingsSchemaSource.get_default(), false),
-        ext_settings = new Gio.Settings({ settings_schema: src.lookup('org.gnome.shell.extensions.coral', true),
+        ext_settings = new Gio.Settings({ settings_schema: src.lookup('org.gnome.shell.extensions.grid', true),
         backend: mem }), settings = new ExtensionSettings(ext_settings);
     (GLib.mkdir_with_parents(suite_dir, 0o755), gfile(tmp_dir, 'gschemas.compiled').copy(suite_comp,
         Gio.FileCopyFlags.OVERWRITE, null, null), assert(Col.SUITE_COLOR_TARGETS.length === 5 && Col.sync_color_across_suite(
@@ -101,13 +101,13 @@ function verify_overflow_planner() {
     for (const [m, c, r, exp] of [[24, 0, 0, 24], [40, 0, 0, 40], [24, 5, 0, 20], [24, 0, 5, 30], [24, 7, 5, 35], [24, 12,
         8, 96], [24, 1, 0, 8], [24, 0, 1, 12], [24, 1, 1, 4]]) assert(AG.resolve_page_capacity(m, c, r) === exp, 'cap');
     assert(!no_ovf.triggered && no_ovf.initial_top_level === 19 && !pg(mk('g', 30, 'Game;'), [], 35).triggered && pg(mk('g',
-        36, 'Game;'), [], 35).triggered && all_cat.triggered && all_cat.assignments[0].folder_id === 'coral-accessories' &&
+        36, 'Game;'), [], 35).triggered && all_cat.triggered && all_cat.assignments[0].folder_id === 'grid-accessories' &&
         plan.triggered && plan.initial_top_level === 30 && plan.final_top_level <= 24 && ga && ga.added_app_ids.length === 1 &&
-        ga.saved_slots === 1 && excl.assignments.some((a) => a.folder_id === 'coral-internet') && ge.triggered &&
+        ga.saved_slots === 1 && excl.assignments.some((a) => a.folder_id === 'grid-internet') && ge.triggered &&
         ge.initial_top_level === 26 && ge.assignments[0].added_app_ids.join(',') === 'g-2.desktop,g-3.desktop', 'overflow');
 }
 function create_folder_mocks() {
-    const mem = new Map(), state = { children_ids: ['coral-games'] },
+    const mem = new Map(), state = { children_ids: ['grid-games'] },
         mk_child = (id) => mem.get(id) || ((st) => mem.set(id, { delay() {}, apply() {},
             settings_schema: { list_keys: () => ['name', 'translate', 'apps', 'excluded-apps', 'categories'] },
             get_string: (k) => st[k] || '', get_strv: (k) => (st[k] || []).slice(), is_writable: () => true,
@@ -121,18 +121,18 @@ function create_folder_mocks() {
 }
 function verify_folder_synchronizer({ mk_child, mock_fs, mock_sys, state }, settings) {
     const mc = mk_child, rg = (s, c) => apply_auto_grouping_if_needed(mock_fs, s, new Set(), c, 'overflow-only', mc, settings);
-    assert(rg(mock_sys, 12) && mc('coral-games').get_string('name') === 'Games' && sort_all_folders(mock_fs, mock_sys, false,
-        mc) && mc('coral-games').get_strv('apps')[0] === 'g-0.desktop' && dissolve_coral_folders(mock_fs, mc) === 1 &&
+    assert(rg(mock_sys, 12) && mc('grid-games').get_string('name') === 'Games' && sort_all_folders(mock_fs, mock_sys, false,
+        mc) && mc('grid-games').get_strv('apps')[0] === 'g-0.desktop' && dissolve_grid_folders(mock_fs, mc) === 1 &&
         !state.children_ids.length, 'gsd');
-    for (const [id, k, v] of [['coral-games', 'excluded-apps', ['g-0.desktop']], ['uuid-games', 'apps', ['stale.desktop',
+    for (const [id, k, v] of [['grid-games', 'excluded-apps', ['g-0.desktop']], ['uuid-games', 'apps', ['stale.desktop',
         'g-2.desktop']], ['ghost-docs', 'apps', ['uninstalled.desktop']], ['YaST', 'categories', ['X-SuSE-YaST']]])
         mc(id).set_value(k, new GLib.Variant('as', v));
-    assert(((state.children_ids = ['YaST', 'ghost-docs']), !rg(mock_sys, 16)) && ((state.children_ids = ['coral-games',
-        'uuid-games', 'ghost-docs', 'YaST']), rg(mock_sys, 12)) && !mc('coral-games').get_strv('apps').includes(
+    assert(((state.children_ids = ['YaST', 'ghost-docs']), !rg(mock_sys, 16)) && ((state.children_ids = ['grid-games',
+        'uuid-games', 'ghost-docs', 'YaST']), rg(mock_sys, 12)) && !mc('grid-games').get_strv('apps').includes(
         'g-0.desktop') && sort_all_folders(mock_fs, mock_sys, false, mc) && mc('uuid-games').get_strv('apps').includes(
         'stale.desktop') && state.children_ids.includes('ghost-docs') && state.children_ids.includes('YaST') &&
         (settings.set_excluded_from_auto_group(['g-1.desktop']), rg(mock_sys, 12),
-        !mc('coral-games').get_strv('apps').includes('g-1.desktop')), 'excl & non-coral');
+        !mc('grid-games').get_strv('apps').includes('g-1.desktop')), 'excl & non-grid');
     (settings.reset_defaults(), mc('Utilities').set_string('name', 'Utilities'), mc('Utilities').set_value('apps',
         new GLib.Variant('as', ['keep-me.desktop'])), (state.children_ids = ['Utilities']));
     const u_sys = { lookup_app: (id) => ({ get_name: () => id }), get_installed: () => Array.from({ length: 14 }, (_, i) =>
@@ -141,7 +141,7 @@ function verify_folder_synchronizer({ mk_child, mock_fs, mock_sys, state }, sett
         'g-2.desktop'], excluded: ['g-1.desktop'], categories: [] }, { id: 'CatF', apps: [], excluded: ['g-1.desktop'],
         categories: ['Game'] }];
     assert(rg(u_sys, 12) && Array.isArray(settings.managed_folder_merges().Utilities) && (settings.reset_defaults(),
-        Array.isArray(settings.managed_folder_merges().Utilities)) && dissolve_coral_folders(mock_fs, mc, settings) >= 1 &&
+        Array.isArray(settings.managed_folder_merges().Utilities)) && dissolve_grid_folders(mock_fs, mc, settings) >= 1 &&
         !Object.keys(settings.managed_folder_merges()).length && mc('Utilities').get_strv('apps').join(',') ===
         'keep-me.desktop' && (FS.refresh_folder_state(f_list, mock_sys, inst, new Set(['g-2.desktop'])),
         !FS.has_active_category_app(inst, ['Game'], ['g-1.desktop'], new Set(['g-2.desktop'])) &&
@@ -157,9 +157,9 @@ function verify_perf_guards(settings) {
         disp = { goToPage: () => (pg += 1) }, bump = () => (reo += 1);
     apply_auto_grouping_if_needed(m.mock_fs, m.mock_sys, new Set(), 12, 'overflow-only', cache, settings);
     assert((sort_all_folders(m.mock_fs, m.mock_sys, false, cache), cache.prune(['Utilities']), allocs === 1 &&
-        !cache.map.has('coral-games') && !cache.map.size) && (apply_folder_dialog_style(dlg, settings),
-        apply_folder_dialog_style(dlg, settings), ss === 1 && vb.cls.has('coral-folder-dialog')) && (clear_folder_dialog_style(
-        dlg), clear_folder_dialog_style(dlg), ss === 2 && vb._s === null && !vb.cls.has('coral-folder-dialog')) &&
+        !cache.map.has('grid-games') && !cache.map.size) && (apply_folder_dialog_style(dlg, settings),
+        apply_folder_dialog_style(dlg, settings), ss === 1 && vb.cls.has('grid-folder-dialog')) && (clear_folder_dialog_style(
+        dlg), clear_folder_dialog_style(dlg), ss === 2 && vb._s === null && !vb.cls.has('grid-folder-dialog')) &&
         !GR.handle_app_grid_open(st, disp, settings, bump) && reo === 0 && pg === 1 && ((st._dirty = true),
         GR.handle_app_grid_open(st, disp, settings, bump)) && reo === 1 && !st._dirty && !GR.handle_app_grid_open(st, disp,
         settings, bump) && reo === 1, 'perf guards');
@@ -178,14 +178,14 @@ function verify_grid_reconciler(settings) {
         _moveItem: (ic, pg, p) => pos.set(ic, [pg, p]), _compareItems: (a, b) => a.id.localeCompare(b.id), emit() {},
         _removeItem: (ic) => [view._items.delete(ic.id), pos.delete(ic)], _loadApps: () => ((pre_load_vis =
         [f_empty.visible, f_full.visible]), passes === 0 && view._folderIcons.push(mk_fld(true, [ph])), ++passes === 2
-        ? (view._redisplay(), loaded) : loaded), _redisplay: () => GR.run_coral_redisplay(view, settings, null, null,
+        ? (view._redisplay(), loaded) : loaded), _redisplay: () => GR.run_grid_redisplay(view, settings, null, null,
         null, (v) => (t_len = v._folderIcons.length)) }, run = (list) => ((loaded = list), view._redisplay()),
         d_ic = mk('drag.desktop', true), c_ic = Array.from({ length: 16 }, (_, i) => mk(`c-${i + 10}.desktop`));
     assert(dd([old, ph], ph)[0] === ph && dd([ph, old], ph)[0] === ph && dd([dr, ph], ph)[0] === dr && dd([ph, dr], ph)[0] ===
         dr && (run([old, ph]), dead.has(old) && view._orderedItems[0] === ph && pos.has(ph) && !pre_load_vis[0] &&
         pre_load_vis[1] && !f_empty.visible && f_full.visible && icon_updates === 2 && t_len === 3) && (run([ph,
         mk('b.desktop')], (view._placeholder = null)), passes === 3 && view._orderedItems.length === 2 &&
-        !view._coral_redisplaying) && ((view._orderedItems.push(d_ic), view._items.set(d_ic.id, d_ic), pos.set(d_ic, [0, 2]),
+        !view._grid_redisplaying) && ((view._orderedItems.push(d_ic), view._items.set(d_ic.id, d_ic), pos.set(d_ic, [0, 2]),
         added.length = 0), run([ph]), !dead.has(d_ic) && view._orderedItems.includes(d_ic) && !added.includes(d_ic)) &&
         (run([ph, d_ic], (d_ic._dragging = false)), !added.includes(d_ic) && view._orderedItems.includes(d_ic) &&
         GR.reconcile_grid_diff(view, view._orderedItems.slice(), [ph]).size === 0 && dead.has(d_ic)) &&
@@ -208,8 +208,8 @@ async function verify_gtk_pages(ext_settings, s) {
             };
         let root_to_walk = [page_f, page_a], sync_btn = null, geom_btn = null;
         if (Gio.File.new_for_path(gres).query_exists(null)) {
-            const { default: CoralPrefs } = (Gio.resources_register(Gio.Resource.load(gres)),
-                await import('../shell/prefs.js')), p = Object.create(CoralPrefs.prototype), w = new Adw.PreferencesWindow();
+            const { default: GridPrefs } = (Gio.resources_register(Gio.Resource.load(gres)),
+                await import('../shell/prefs.js')), p = Object.create(GridPrefs.prototype), w = new Adw.PreferencesWindow();
             root_to_walk = ((p.getSettings = () => ext_settings), p.fillPreferencesWindow(w), [w]);
         }
         for (const r of [page_f, ...root_to_walk]) walk_labels(r);
@@ -252,5 +252,5 @@ const ws = create_test_workspace();
 (verify_settings_and_clamping(ws.settings), verify_density_sync(ws.settings), verify_grid_reconciler(ws.settings),
     verify_perf_guards(ws.settings), verify_grid_and_categories(), verify_overflow_planner(), verify_app_uninstall(),
     await (verify_folder_synchronizer(create_folder_mocks(), ws.settings), verify_gtk_pages(ws.ext_settings, ws.settings)),
-    [ws.suite_comp, Gio.File.new_for_path(ws.suite_dir), gfile(ws.tmp_dir, 'coral@studio2201.github.io'), ws.dst_xml, gfile(
+    [ws.suite_comp, Gio.File.new_for_path(ws.suite_dir), gfile(ws.tmp_dir, 'grid@studio2201.github.io'), ws.dst_xml, gfile(
     ws.tmp_dir, 'gschemas.compiled'), Gio.File.new_for_path(ws.tmp_dir)].forEach((f) => f.delete(null)), print('OK: passed.'));

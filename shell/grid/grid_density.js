@@ -26,15 +26,15 @@ export function sync_grid_density(app_display, settings, reset = false) {
     const rows = Math.max(0, Math.min(8, Math.round(Number(raw_rows) || 0)));
     const lm = grid.layout_manager;
     if (cols === 0 && rows === 0) {
-        if (grid._coral_orig_grid_modes === undefined) return;
-        grid._gridModes = grid._coral_orig_grid_modes;
+        if (grid._grid_orig_grid_modes === undefined) return;
+        grid._gridModes = grid._grid_orig_grid_modes;
         grid._currentMode = -1;
-        const orig_cols = grid._coral_orig_cols;
-        const orig_rows = grid._coral_orig_rows;
-        delete grid._coral_orig_grid_modes;
-        delete grid._coral_orig_mode;
-        delete grid._coral_orig_cols;
-        delete grid._coral_orig_rows;
+        const orig_cols = grid._grid_orig_cols;
+        const orig_rows = grid._grid_orig_rows;
+        delete grid._grid_orig_grid_modes;
+        delete grid._grid_orig_mode;
+        delete grid._grid_orig_cols;
+        delete grid._grid_orig_rows;
         if (lm) {
             if (Number.isInteger(orig_cols) && orig_cols >= 2) lm.columns_per_page = orig_cols;
             if (Number.isInteger(orig_rows) && orig_rows >= 2) lm.rows_per_page = orig_rows;
@@ -49,11 +49,11 @@ export function sync_grid_density(app_display, settings, reset = false) {
         trigger_grid_relayout(grid);
         return;
     }
-    if (grid._coral_orig_grid_modes === undefined) {
-        grid._coral_orig_grid_modes = Array.isArray(grid._gridModes) ? grid._gridModes.slice() : grid._gridModes;
-        grid._coral_orig_mode = grid._currentMode;
-        grid._coral_orig_cols = lm?.columns_per_page;
-        grid._coral_orig_rows = lm?.rows_per_page;
+    if (grid._grid_orig_grid_modes === undefined) {
+        grid._grid_orig_grid_modes = Array.isArray(grid._gridModes) ? grid._gridModes.slice() : grid._gridModes;
+        grid._grid_orig_mode = grid._currentMode;
+        grid._grid_orig_cols = lm?.columns_per_page;
+        grid._grid_orig_rows = lm?.rows_per_page;
     }
     const eff_cols = clamp_dim(cols, 12, 6);
     const eff_rows = clamp_dim(rows, 8, 4);
@@ -85,18 +85,18 @@ export function sync_folder_icon_tints(app_display, settings, clear = false) {
         const icon = folder_icons[i]?.icon;
         if (!icon) continue;
         if (!enabled) {
-            if (icon._coral_orig_style !== undefined) {
-                icon.set_style(icon._coral_orig_style ?? null);
-                delete icon._coral_orig_style;
+            if (icon._grid_orig_style !== undefined) {
+                icon.set_style(icon._grid_orig_style ?? null);
+                delete icon._grid_orig_style;
             }
-            delete icon._coral_applied_tint;
+            delete icon._grid_applied_tint;
         } else {
-            if (icon._coral_orig_style === undefined) {
-                icon._coral_orig_style = icon.get_style();
+            if (icon._grid_orig_style === undefined) {
+                icon._grid_orig_style = icon.get_style();
             }
-            if (icon._coral_applied_tint !== css) {
+            if (icon._grid_applied_tint !== css) {
                 icon.set_style(css);
-                icon._coral_applied_tint = css;
+                icon._grid_applied_tint = css;
             }
         }
     }

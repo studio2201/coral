@@ -86,7 +86,7 @@ function sync_folder_icons_state(view, settings, style_dialog) {
     }
 }
 
-export function run_coral_redisplay(
+export function run_grid_redisplay(
     view,
     settings,
     folder_settings = null,
@@ -94,15 +94,15 @@ export function run_coral_redisplay(
     get_sort_ctx = null,
     sync_tints = null,
 ) {
-    if (!view?._grid || view._coral_suppress_redisplay) return;
-    if (view._coral_redisplaying) {
-        view._coral_redisplay_pending = true;
+    if (!view?._grid || view._grid_suppress_redisplay) return;
+    if (view._grid_redisplaying) {
+        view._grid_redisplay_pending = true;
         return;
     }
-    view._coral_redisplaying = true;
+    view._grid_redisplaying = true;
     const raw_folders = folder_settings ? folder_settings.get_strv('folder-children') : [];
-    view._coral_folder_set = new Set(raw_folders.slice(0, MAX_COMPARISON_FOLDERS));
-    view._coral_sort_opts = {
+    view._grid_folder_set = new Set(raw_folders.slice(0, MAX_COMPARISON_FOLDERS));
+    view._grid_sort_opts = {
         folder_pos: settings.folder_order_position(),
         reverse: settings.reverse_order(),
         sort_ctx: typeof get_sort_ctx === 'function' ? get_sort_ctx() : null,
@@ -135,11 +135,11 @@ export function run_coral_redisplay(
         view._orderedItems = new_apps;
         view.emit('view-loaded');
     } finally {
-        const rerun = Boolean(view._coral_redisplay_pending);
-        delete view._coral_sort_opts;
-        delete view._coral_folder_set;
-        delete view._coral_redisplay_pending;
-        delete view._coral_redisplaying;
+        const rerun = Boolean(view._grid_redisplay_pending);
+        delete view._grid_sort_opts;
+        delete view._grid_folder_set;
+        delete view._grid_redisplay_pending;
+        delete view._grid_redisplaying;
         if (rerun) view._redisplay();
     }
 }

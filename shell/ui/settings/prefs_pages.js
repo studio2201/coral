@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Shared Libadwaita preferences row builders and accent border presets for the Coral preference pages.
+// Shared Libadwaita preferences row builders and accent border presets for the Grid preference pages.
 
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 
 export const BORDER_PRESETS = Object.freeze([
     ['Gruvbox Amber', 'rgb(251,184,108)'],
-    ['Kelp Emerald', 'rgb(46,194,126)'],
+    ['Tile Emerald', 'rgb(46,194,126)'],
     ['Ocean Cyan', 'rgb(106,215,225)'],
-    ['Coral Red', 'rgb(255,0,0)'],
+    ['Grid Red', 'rgb(255,0,0)'],
 ]);
 
 export function make_switch_row(title, subtitle, active, on_toggle) {

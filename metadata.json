@@ -1,10 +1,10 @@
 {
-    "name": "Studio 2201: Coral (App Grid)",
+    "name": "Studio 2201: Grid (App Grid)",
     "description": "Wayland-native alphabetical application grid and smart auto-folder organizer for GNOME Shell that prevents overflow pages by grouping apps into labeled category folders.\n\nDerived from Alphabetical App Grid by Stuart Hayhurst (GPL-3.0-or-later).",
-    "uuid": "coral@studio2201.github.io",
-    "url": "https://github.com/studio2201/coral",
-    "settings-schema": "org.gnome.shell.extensions.coral",
-    "gettext-domain": "coral@studio2201.github.io",
+    "uuid": "grid@studio2201.github.io",
+    "url": "https://github.com/studio2201/grid",
+    "settings-schema": "org.gnome.shell.extensions.grid",
+    "gettext-domain": "grid@studio2201.github.io",
     "version-name": "1.11.3",
     "shell-version": [
         "51"

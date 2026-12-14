@@ -27,7 +27,7 @@ function build_border_switch_row(settings, state) {
 function build_color_row(settings, state) {
     const color_row = new Adw.ActionRow({
         title: 'Accent Border Color',
-        subtitle: 'Pick a custom RGBA color or select a 1-click Kelp &amp; Reef preset below',
+        subtitle: 'Pick a custom RGBA color or select a 1-click Tile &amp; Dock preset below',
     });
     const rgba = new Gdk.RGBA();
     if (!rgba.parse(settings.border_color_rgba())) rgba.parse('rgb(255,0,0)');
@@ -46,7 +46,7 @@ function build_preset_row(settings, color_btn, state) {
     const init_idx = match_border_preset(settings.border_color_rgba());
     return make_combo_row(
         'Quick Color Presets',
-        'One-click color presets matching Kelp active window borders and Reef dock styling',
+        'One-click color presets matching Tile active window borders and Dock dock styling',
         preset_labels,
         init_idx >= 0 ? init_idx : BORDER_PRESETS.length,
         (idx) => {
@@ -115,7 +115,7 @@ function build_radius_row(settings, state) {
 function build_category_reference_group() {
     const cat_group = new Adw.PreferencesGroup({
         title: 'Smart Auto-Group Category Reference',
-        description: 'Freedesktop .desktop categories mapped by Coral when preventing App Grid overflow pages',
+        description: 'Freedesktop .desktop categories mapped by Grid when preventing App Grid overflow pages',
     });
     for (let i = 0; i < CATEGORY_BUCKETS.length; i += 1) {
         const b = CATEGORY_BUCKETS[i];
@@ -125,7 +125,7 @@ function build_category_reference_group() {
             subtitle: `Matches: ${b.categories.slice(0, 5).join(', ')}`,
         });
         row.add_suffix(new Gtk.Label({
-            label: b.coral_id,
+            label: b.grid_id,
             valign: Gtk.Align.CENTER,
             css_classes: ['dimmed', 'monospace'],
         }));
@@ -171,7 +171,7 @@ export function build_folder_styling_page(ext_settings, settings, signals, clean
 
     const style_group = new Adw.PreferencesGroup({
         title: 'App Folder Dialog Accent Border &amp; Presets',
-        description: 'Style open App Folder popups in the GNOME Overview to match Kelp windows and the Reef dock pill',
+        description: 'Style open App Folder popups in the GNOME Overview to match Tile windows and the Dock dock pill',
     });
 
     const [bdr_row, bdr_sw] = build_border_switch_row(settings, state);
@@ -187,9 +187,9 @@ export function build_folder_styling_page(ext_settings, settings, signals, clean
     const [preset_row, preset_combo] = build_preset_row(settings, color_btn, state);
     const sync_row = build_suite_sync_row(
         'Sync Color Across Suite',
-        'Apply this accent border color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed, Shoal)',
+        'Apply this accent border color to all installed Studio 2201 extensions (Grid, Tile, Dock, Desk, Tray)',
         'Sync Suite Color',
-        '[coral] suite-sync-reset',
+        '[grid] suite-sync-reset',
         () => sync_color_across_suite(settings.border_color_rgba()),
         cleanups,
     );
@@ -197,9 +197,9 @@ export function build_folder_styling_page(ext_settings, settings, signals, clean
     const [br_row, br_spin] = build_radius_row(settings, state);
     const geom_row = build_suite_sync_row(
         'Sync Border Geometry',
-        'Apply this border width and corner radius across Coral, Kelp, Reef, and Seabed',
+        'Apply this border width and corner radius across Grid, Tile, Dock, and Desk',
         'Sync Border Geometry',
-        '[coral] suite-geom-sync-reset',
+        '[grid] suite-geom-sync-reset',
         () => sync_geometry_across_suite(ext_settings.get_int('border-width'), ext_settings.get_int('border-radius')),
         cleanups,
     );

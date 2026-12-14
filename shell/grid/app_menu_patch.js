@@ -27,7 +27,7 @@ export class AppMenuPatch {
         for (const s of ['_menus', '_bound_menus', '_active_dialogs']) this[s] = new Set();
         this._destroyed = false;
         const self = this;
-        injection_manager.overrideMethod(AppMenu.prototype, 'setApp', (orig) => function coral_set_app(app) {
+        injection_manager.overrideMethod(AppMenu.prototype, 'setApp', (orig) => function grid_set_app(app) {
             orig.call(this, app);
             self._ensure_menu_item(this, app);
         });
@@ -59,30 +59,30 @@ export class AppMenuPatch {
     }
     _ensure_menu_item(menu, app = menu?._app) {
         if (!menu || this._destroyed || !this._settings) return null;
-        let item = menu._coral_exclude_item;
+        let item = menu._grid_exclude_item;
         if (!item) {
             item = new PopupMenu.PopupMenuItem('Keep Out of Auto-Folders');
             item.connect('activate', () => this._on_toggle(menu));
-            item.connect('destroy', () => menu._coral_exclude_item === item && delete menu._coral_exclude_item);
+            item.connect('destroy', () => menu._grid_exclude_item === item && delete menu._grid_exclude_item);
             this._insert_after(menu, item, menu._toggleFavoriteItem);
-            menu._coral_exclude_item = item;
+            menu._grid_exclude_item = item;
         }
-        let u_item = menu._coral_uninstall_item;
+        let u_item = menu._grid_uninstall_item;
         if (!u_item) {
             u_item = new PopupMenu.PopupMenuItem('Uninstall…');
             u_item.connect('activate', () => this._on_uninstall_activate(menu));
             u_item.connect('destroy', () => {
-                if (menu._coral_uninstall_item === u_item) delete menu._coral_uninstall_item;
-                delete menu._coral_uninstall_target;
+                if (menu._grid_uninstall_item === u_item) delete menu._grid_uninstall_item;
+                delete menu._grid_uninstall_target;
             });
             this._insert_after(menu, u_item, menu._detailsItem || item);
-            menu._coral_uninstall_item = u_item;
+            menu._grid_uninstall_item = u_item;
         }
         this._menus.add(menu);
         if (!this._bound_menus.has(menu)) {
             this._bound_menus.add(menu);
             menu.connectObject?.('destroy', () => this._cleanup_menu(menu), 'open-state-changed', (_m, open) => open &&
-                menu._coral_uninstall_item && this._sync_uninstall_state(menu, menu._coral_uninstall_item, menu._app), this);
+                menu._grid_uninstall_item && this._sync_uninstall_state(menu, menu._grid_uninstall_item, menu._app), this);
         }
         this._sync_item_state(item, app);
         this._sync_uninstall_state(menu, u_item, app);
@@ -99,7 +99,7 @@ export class AppMenuPatch {
     _sync_uninstall_state(menu, item, app) {
         if (!item || this._destroyed || !this._settings) return;
         if (!this._settings.show_uninstall_in_menu()) {
-            menu._coral_uninstall_target = { mode: 'none', label: '' };
+            menu._grid_uninstall_target = { mode: 'none', label: '' };
             item.visible = false;
             return;
         }
@@ -111,7 +111,7 @@ export class AppMenuPatch {
         const env = { x_flatpak: info?.get_string?.('X-Flatpak') || '', exec_line: info?.get_string?.('Exec') || '',
             user_data_dir: this._user_data_dir, usr_readonly: this._usr_readonly };
         const target = classify_uninstall_target(app_id, desktop_file, this._user_apps_dir, has_sw, env);
-        menu._coral_uninstall_target = target;
+        menu._grid_uninstall_target = target;
         item.visible = target.mode !== 'none';
         if (item.visible) item.label.text = target.label;
     }
@@ -127,7 +127,7 @@ export class AppMenuPatch {
     }
     _on_uninstall_activate(menu) {
         if (this._destroyed) return;
-        const target = menu?._coral_uninstall_target;
+        const target = menu?._grid_uninstall_target;
         const app_id = menu?._app?.get_id?.() || '';
         const app_name = menu?._app?.get_name?.() || app_id || 'this app';
         menu.close?.();
@@ -172,7 +172,7 @@ export class AppMenuPatch {
                 } catch (err) {
                     if (err?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) return;
                     console.warn(opts.warn, err);
-                    if (opts.notify_err) Main.notify('Coral', opts.notify_err);
+                    if (opts.notify_err) Main.notify('Grid', opts.notify_err);
                 }
                 if (ok) opts.on_ok?.(bus);
                 opts.on_done?.(bus, ok);
@@ -186,13 +186,13 @@ export class AppMenuPatch {
         if (!ref) return;
         const us0 = new GLib.Variant('(us)', [0, '']);
         this._sys_helper(Gio.DBus.system, 'Uninstall', new GLib.Variant('(uss)', [0, ref, '']), { timeout: 120000,
-            warn: `[coral] Flatpak uninstall failed for ${ref}:`, notify_err: `Could not uninstall ${app_name}`,
+            warn: `[grid] Flatpak uninstall failed for ${ref}:`, notify_err: `Could not uninstall ${app_name}`,
             on_ok: (bus) => this._sys_helper(bus, 'RunTriggers', us0, { timeout: 30000,
-                warn: '[coral] Flatpak triggers failed:', on_done: () => {
-                    this._sys_helper(bus, 'PruneLocalRepo', us0, { timeout: 30000, warn: '[coral] Flatpak prune failed:' });
+                warn: '[grid] Flatpak triggers failed:', on_done: () => {
+                    this._sys_helper(bus, 'PruneLocalRepo', us0, { timeout: 30000, warn: '[grid] Flatpak prune failed:' });
                     const kept = this._on_app_removed?.(app_id);
                     this.refresh_all();
-                    Main.notify('Coral', kept ? `Uninstalled ${app_name} (Flatpak); built-in OS app remains`
+                    Main.notify('Grid', kept ? `Uninstalled ${app_name} (Flatpak); built-in OS app remains`
                         : `Uninstalled ${app_name}`);
                 } }) });
     }
@@ -202,7 +202,7 @@ export class AppMenuPatch {
         Main.overview.hide();
         this._dbus_call(Gio.DBus.session, ['org.gnome.Software', '/org/gnome/Software', 'org.gtk.Actions', 'Activate'],
             new GLib.Variant('(sava{sv})', [params[0], [new GLib.Variant('(ss)', params[1])], {}]),
-            { warn: `[coral] GNOME Software details failed for ${app_id}:` });
+            { warn: `[grid] GNOME Software details failed for ${app_id}:` });
     }
     _trash_desktop_file(app_name, path, app_id) {
         if (!path || this._cancel.is_cancelled()) return;
@@ -213,11 +213,11 @@ export class AppMenuPatch {
                 source.trash_finish(res);
                 this._on_app_removed?.(app_id);
                 this.refresh_all();
-                Main.notify('Coral', `Removed ${app_name} launcher`);
+                Main.notify('Grid', `Removed ${app_name} launcher`);
             } catch (err) {
                 if (!err?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
-                    console.warn(`[coral] Failed to trash launcher ${path}:`, err);
-                    Main.notify('Coral', `Could not remove ${app_name} launcher`);
+                    console.warn(`[grid] Failed to trash launcher ${path}:`, err);
+                    Main.notify('Grid', `Could not remove ${app_name} launcher`);
                 }
             }
         });
@@ -230,13 +230,13 @@ export class AppMenuPatch {
         this._menus.delete(menu);
         this._bound_menus.delete(menu);
         menu?.disconnectObject?.(this);
-        for (const key of ['_coral_exclude_item', '_coral_uninstall_item']) {
+        for (const key of ['_grid_exclude_item', '_grid_uninstall_item']) {
             const item = menu?.[key];
             if (!item) continue;
             delete menu[key];
             item.destroy();
         }
-        if (menu) delete menu._coral_uninstall_target;
+        if (menu) delete menu._grid_uninstall_target;
     }
     destroy() {
         if (this._destroyed) return;

@@ -5,7 +5,7 @@ import Adw from 'gi://Adw';
 import GLib from 'gi://GLib';
 import GioUnix from 'gi://GioUnix';
 import Gtk from 'gi://Gtk';
-import { dissolve_coral_folders } from '../../grid/folder_sorter.js';
+import { dissolve_grid_folders } from '../../grid/folder_sorter.js';
 import { AUTO_GROUP_MODES, FOLDER_POSITIONS, SORT_MODES } from '../../../core/ui/settings/gsettings.js';
 import { make_combo_row, make_spin_row, make_switch_row } from './prefs_pages.js';
 
@@ -68,15 +68,15 @@ function build_auto_group_group(settings, state) {
     );
     const dissolve_row = new Adw.ActionRow({
         title: 'Unpack Auto-Created Category Folders',
-        subtitle: 'Dissolve auto-created coral-* folders and Coral-merged apps back into loose icons on the App Grid',
+        subtitle: 'Dissolve auto-created grid-* folders and Grid-merged apps back into loose icons on the App Grid',
     });
     const dissolve_btn = new Gtk.Button({ label: 'Unpack Auto-Groups', valign: Gtk.Align.CENTER });
     dissolve_btn.connect('clicked', () => {
         try {
             if (settings.auto_group_overflow()) settings.set_auto_group_overflow(false);
-            dissolve_coral_folders(null, null, settings);
+            dissolve_grid_folders(null, null, settings);
         } catch (err) {
-            console.error('[coral] Failed to dissolve auto-created folders:', err);
+            console.error('[grid] Failed to dissolve auto-created folders:', err);
         }
     });
     dissolve_row.add_suffix(dissolve_btn);
@@ -141,8 +141,8 @@ function build_sorting_group(settings, state) {
     }
 
     const reset_row = new Adw.ActionRow({
-        title: 'Reset to Coral Defaults',
-        subtitle: 'Restore Alphabetical A -> Z sorting, Smart Overflow Auto-Grouping (24 icons), and Coral Red border',
+        title: 'Reset to Grid Defaults',
+        subtitle: 'Restore Alphabetical A -> Z sorting, Smart Overflow Auto-Grouping (24 icons), and Grid Red border',
     });
     const reset_btn = new Gtk.Button({
         label: 'Reset Defaults', valign: Gtk.Align.CENTER, css_classes: ['destructive-action', 'pill'],
@@ -166,7 +166,7 @@ function resolve_app_label(app_id) {
 function build_excluded_group(settings) {
     const group = new Adw.PreferencesGroup({
         title: 'Excluded Apps',
-        description: 'Apps kept at the top level of the App Grid and excluded from Coral auto-folders',
+        description: 'Apps kept at the top level of the App Grid and excluded from Grid auto-folders',
     });
     let rows = [];
     const rebuild = () => {

@@ -12,7 +12,7 @@ function find_existing_folder_for_bucket(bucket, existing_folders) {
         if (!folder || typeof folder.id !== 'string') continue;
         const id_lower = folder.id.trim().toLowerCase();
         const name_lower = String(folder.name ?? '').trim().toLowerCase();
-        if (id_lower === bucket.coral_id || id_lower === bucket.key || bucket.aliases.includes(id_lower)) {
+        if (id_lower === bucket.grid_id || id_lower === bucket.key || bucket.aliases.includes(id_lower)) {
             return folder;
         }
         if (name_lower.length > 0 && bucket.aliases.includes(name_lower)) {
@@ -89,7 +89,7 @@ function build_assignments(candidates, mode, capacity, top_level_count) {
         if (mode !== 'all-categories' && remaining <= capacity) break;
         const c = candidates[i];
         assignments.push({
-            folder_id: c.existing ? c.existing.id : c.bucket.coral_id,
+            folder_id: c.existing ? c.existing.id : c.bucket.grid_id,
             folder_name: c.existing && c.existing.name ? c.existing.name : c.bucket.label,
             added_app_ids: c.app_ids,
             saved_slots: c.saved_slots,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// 3-tab GTK4 / Libadwaita preferences UI for Coral App Grid, Smart Auto-Groups, and Folder Styling.
+// 3-tab GTK4 / Libadwaita preferences UI for Grid App Grid, Smart Auto-Groups, and Folder Styling.
 
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import { ExtensionSettings } from '../core/ui/settings/gsettings.js';
@@ -7,7 +7,7 @@ import { build_about_page } from './ui/settings/about_page.js';
 import { build_folder_styling_page } from './ui/settings/folder_page.js';
 import { build_grid_and_autogroups_page } from './ui/settings/grid_page.js';
 
-export default class CoralPreferences extends ExtensionPreferences {
+export default class GridPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const ext_settings = this.getSettings();
         const settings = new ExtensionSettings(ext_settings);

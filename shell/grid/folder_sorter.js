@@ -26,8 +26,8 @@ function write_folder_assignment(child, assignment, app_system, is_new_child, ex
     }
     const existing_apps = child.get_strv('apps');
     const excluded = child.get_strv('excluded-apps');
-    const is_coral = assignment.folder_id.startsWith('coral-');
-    const merged = is_coral
+    const is_grid = assignment.folder_id.startsWith('grid-');
+    const merged = is_grid
         ? existing_apps.filter((id) => app_system.lookup_app(id) !== null && !excl_set?.has(id))
         : existing_apps.slice();
     const added = [];
@@ -54,47 +54,47 @@ function prune_excluded_from_folder(child, drop_set) {
     return true;
 }
 
-function prune_excluded_apps(folder_settings, coral_settings, excluded_ids, child_factory) {
+function prune_excluded_apps(folder_settings, grid_settings, excluded_ids, child_factory) {
     if (!Array.isArray(excluded_ids) || excluded_ids.length === 0) return false;
     const excl_set = new Set(excluded_ids);
     const ids = folder_settings.get_strv('folder-children').slice(0, MAX_FOLDERS);
     let changed = false;
     for (const fid of ids) {
-        if (typeof fid !== 'string' || !fid.startsWith('coral-')) continue;
+        if (typeof fid !== 'string' || !fid.startsWith('grid-')) continue;
         try {
             if (prune_excluded_from_folder(open_folder_settings(fid, child_factory), excl_set)) changed = true;
         } catch (err) {
-            console.warn(`[coral] Failed to prune excluded apps from '${fid}':`, err);
+            console.warn(`[grid] Failed to prune excluded apps from '${fid}':`, err);
         }
     }
-    if (!coral_settings) return changed;
-    const merges = coral_settings.managed_folder_merges();
+    if (!grid_settings) return changed;
+    const merges = grid_settings.managed_folder_merges();
     let merges_dirty = false;
     for (const [fid, merged_ids] of Object.entries(merges)) {
-        if (!fid || fid.startsWith('coral-') || !Array.isArray(merged_ids)) continue;
+        if (!fid || fid.startsWith('grid-') || !Array.isArray(merged_ids)) continue;
         const drop_ids = merged_ids.filter((id) => excl_set.has(id));
         if (drop_ids.length === 0) continue;
         try {
             if (prune_excluded_from_folder(open_folder_settings(fid, child_factory), new Set(drop_ids))) changed = true;
         } catch (err) {
-            console.warn(`[coral] Failed to unmerge excluded apps from '${fid}':`, err);
+            console.warn(`[grid] Failed to unmerge excluded apps from '${fid}':`, err);
         }
         const kept = merged_ids.filter((id) => !excl_set.has(id));
         if (kept.length > 0) merges[fid] = kept;
         else delete merges[fid];
         merges_dirty = true;
     }
-    if (merges_dirty) coral_settings.set_managed_folder_merges(merges);
+    if (merges_dirty) grid_settings.set_managed_folder_merges(merges);
     return changed;
 }
 
 export function apply_auto_grouping_if_needed(
     folder_settings, app_system, favorite_ids_set, page_capacity,
-    mode = 'overflow-only', child_factory = null, coral_settings = null, installed = null
+    mode = 'overflow-only', child_factory = null, grid_settings = null, installed = null
 ) {
     if (!folder_settings || !app_system) return false;
-    const excluded_ids = coral_settings ? coral_settings.excluded_from_auto_group() : [];
-    let changed = prune_excluded_apps(folder_settings, coral_settings, excluded_ids, child_factory);
+    const excluded_ids = grid_settings ? grid_settings.excluded_from_auto_group() : [];
+    let changed = prune_excluded_apps(folder_settings, grid_settings, excluded_ids, child_factory);
     const folders = read_existing_folders(folder_settings, child_factory);
     const visible = extract_visible_apps(installed ?? app_system.get_installed(), favorite_ids_set);
     const { folder_apps_set, category_folders } = refresh_folder_state(folders, app_system, visible, favorite_ids_set);
@@ -104,7 +104,7 @@ export function apply_auto_grouping_if_needed(
     const excl_set = new Set(excluded_ids);
     const current_children = folder_settings.get_strv('folder-children');
     const next_children = current_children.slice();
-    const merges = coral_settings ? coral_settings.managed_folder_merges() : {};
+    const merges = grid_settings ? grid_settings.managed_folder_merges() : {};
     let merges_dirty = false;
     for (let i = 0; i < plan.assignments.length; i += 1) {
         const assignment = plan.assignments[i];
@@ -113,7 +113,7 @@ export function apply_auto_grouping_if_needed(
         if (is_new_child) next_children.push(assignment.folder_id);
         const res = write_folder_assignment(child, assignment, app_system, is_new_child, excl_set);
         if (res.dirty) changed = true;
-        if (res.added.length > 0 && !assignment.folder_id.startsWith('coral-') && coral_settings) {
+        if (res.added.length > 0 && !assignment.folder_id.startsWith('grid-') && grid_settings) {
             const cur = Array.isArray(merges[assignment.folder_id]) ? merges[assignment.folder_id] : [];
             for (const aid of res.added) {
                 if (!cur.includes(aid)) {
@@ -124,7 +124,7 @@ export function apply_auto_grouping_if_needed(
             merges[assignment.folder_id] = cur;
         }
     }
-    if (merges_dirty) coral_settings.set_managed_folder_merges(merges);
+    if (merges_dirty) grid_settings.set_managed_folder_merges(merges);
     if (!arrays_equal(current_children, next_children) && folder_settings.is_writable('folder-children')) {
         folder_settings.set_strv('folder-children', next_children);
         changed = true;
@@ -142,21 +142,21 @@ export function sort_all_folders(folder_settings, app_system, reverse = false, c
     let changed = false;
     for (let i = 0; i < folder_ids.length; i += 1) {
         const id = folder_ids[i];
-        const is_coral = typeof id === 'string' && id.startsWith('coral-');
+        const is_grid = typeof id === 'string' && id.startsWith('grid-');
         let child;
         let current;
         try {
             child = open_folder_settings(id, child_factory);
             current = child.get_strv('apps');
         } catch (err) {
-            console.warn(`[coral] Failed to read folder '${id}' during sort:`, err);
+            console.warn(`[grid] Failed to read folder '${id}' during sort:`, err);
             kept_children.push(id);
             continue;
         }
-        const base = (app_system && is_coral)
+        const base = (app_system && is_grid)
             ? current.filter((app_id) => app_system.lookup_app(app_id) !== null)
             : current.slice();
-        if (is_coral && app_system && base.length === 0) {
+        if (is_grid && app_system && base.length === 0) {
             if (!installed_apps) installed_apps = app_system.get_installed();
             if (!has_active_category_app(installed_apps, read_folder_cats(child), child.get_strv('excluded-apps'))) {
                 reset_folder_keys(child);
@@ -179,18 +179,18 @@ export function sort_all_folders(folder_settings, app_system, reverse = false, c
     return changed;
 }
 
-export function dissolve_coral_folders(folder_settings = null, child_factory = null, coral_settings = null) {
+export function dissolve_grid_folders(folder_settings = null, child_factory = null, grid_settings = null) {
     const settings = folder_settings || new Gio.Settings({ schema_id: APP_FOLDERS_SCHEMA });
     const current = settings.get_strv('folder-children');
     const kept = [];
     let dissolved = 0;
     for (let i = 0; i < current.length; i += 1) {
         const id = current[i];
-        if (typeof id === 'string' && id.startsWith('coral-')) {
+        if (typeof id === 'string' && id.startsWith('grid-')) {
             try {
                 reset_folder_keys(open_folder_settings(id, child_factory));
             } catch (err) {
-                console.warn(`[coral] Failed to reset dissolved folder '${id}':`, err);
+                console.warn(`[grid] Failed to reset dissolved folder '${id}':`, err);
             }
             dissolved += 1;
         } else {
@@ -198,9 +198,9 @@ export function dissolve_coral_folders(folder_settings = null, child_factory = n
         }
     }
     if (dissolved > 0 && settings.is_writable('folder-children')) settings.set_strv('folder-children', kept);
-    if (coral_settings) {
-        for (const [fid, merged_ids] of Object.entries(coral_settings.managed_folder_merges())) {
-            if (!fid || fid.startsWith('coral-') || !Array.isArray(merged_ids) || merged_ids.length === 0) continue;
+    if (grid_settings) {
+        for (const [fid, merged_ids] of Object.entries(grid_settings.managed_folder_merges())) {
+            if (!fid || fid.startsWith('grid-') || !Array.isArray(merged_ids) || merged_ids.length === 0) continue;
             try {
                 const child = open_folder_settings(fid, child_factory);
                 const apps = child.get_strv('apps');
@@ -211,10 +211,10 @@ export function dissolve_coral_folders(folder_settings = null, child_factory = n
                     dissolved += 1;
                 }
             } catch (err) {
-                console.warn(`[coral] Failed to unmerge apps from folder '${fid}':`, err);
+                console.warn(`[grid] Failed to unmerge apps from folder '${fid}':`, err);
             }
         }
-        coral_settings.set_managed_folder_merges({});
+        grid_settings.set_managed_folder_merges({});
     }
     Gio.Settings.sync();
     return dissolved;

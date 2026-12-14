@@ -1,8 +1,8 @@
-# AGENTS.md — Coral Architectural Invariants & Engineering Standards
+# AGENTS.md — Grid Architectural Invariants & Engineering Standards
 
 ## 1. Global Engineering Philosophy
 
-Coral (`coral@studio2201.github.io`) is built on four uncompromising engineering pillars:
+Grid (`grid@studio2201.github.io`) is built on four uncompromising engineering pillars:
 
 1. **Linus Torvalds' "Good Taste"**: Eliminate special-case branching through clean data representation (immutable frozen category tables, pure alphabetical comparators, and deterministic greedy overflow-page prevention planning).
 2. **UNIX Philosophy**: Each module ("page") does one thing well, composes cleanly via explicit ES2022 imports, and avoids hidden global state.
@@ -43,15 +43,15 @@ Coral (`coral@studio2201.github.io`) is built on four uncompromising engineering
 
 ### GNOME Shell Extension (`core/` + `shell/` — 16 JS pages across 2 domain trees)
 - **Root Entrypoints**:
-  - [`shell/extension.js`](shell/extension.js): `CoralExtension extends Extension` EGO lifecycle entrypoint.
-  - [`shell/prefs.js`](shell/prefs.js): `CoralPreferences extends ExtensionPreferences` 3-tab GTK4 / Libadwaita preferences UI entrypoint that composes the Grid & Auto-Groups, Folder Styling, and About & Support pages.
+  - [`shell/extension.js`](shell/extension.js): `GridExtension extends Extension` EGO lifecycle entrypoint.
+  - [`shell/prefs.js`](shell/prefs.js): `GridPreferences extends ExtensionPreferences` 3-tab GTK4 / Libadwaita preferences UI entrypoint that composes the Grid & Auto-Groups, Folder Styling, and About & Support pages.
 - **App Grid, Smart Auto-Grouper & Folder Sorting Engine (`core/grid/` + `shell/grid/` — 7 pages)**:
-  - [`grid_manager.js`](shell/grid/grid_manager.js): Lifecycle coordinator, Overview/AppSystem/GSettings signals, the named `[coral] reorder-grid` timer, and the reset-page-on-open handler.
+  - [`grid_manager.js`](shell/grid/grid_manager.js): Lifecycle coordinator, Overview/AppSystem/GSettings signals, the named `[grid] reorder-grid` timer, and the reset-page-on-open handler.
   - [`grid_sorter.js`](core/grid/grid_sorter.js): Pure alphabetical and folder-position comparators (`alphabetical_compare`, `compare_grid_items`, `sort_desktop_ids_by_name`).
   - [`category_catalog.js`](core/grid/category_catalog.js): `MAX_FOLDERS`, frozen Freedesktop `.desktop` `CATEGORY_BUCKETS`, `parse_desktop_categories`, and `classify_app_category`.
   - [`auto_grouper.js`](core/grid/auto_grouper.js): Pure greedy overflow-page prevention planner (`plan_overflow_grouping`).
   - [`folder_store.js`](shell/grid/folder_store.js): GTK4-safe `org.gnome.desktop.app-folders` reader, active-folder state tracker, and loose-app collector.
-  - [`folder_sorter.js`](shell/grid/folder_sorter.js): `org.gnome.desktop.app-folders` synchronizer, alphabetical folder-content sorter, and `dissolve_coral_folders()` unpacker.
+  - [`folder_sorter.js`](shell/grid/folder_sorter.js): `org.gnome.desktop.app-folders` synchronizer, alphabetical folder-content sorter, and `dissolve_grid_folders()` unpacker.
   - [`grid_redisplay.js`](shell/grid/grid_redisplay.js): `AppDisplay` `InjectionManager` patcher (`patch_app_display`), `_compareItems`/`_redisplay`/`_loadApps`/`addFolderDialog` overrides, and folder dialog style synchronization (`sync_folder_dialogs_style`).
 - **UI, Folder Styling & Settings (`core/ui/` + `shell/ui/` — 7 JS pages + stylesheet)**:
   - [`folder_style.js`](core/ui/folder_style.js), [`stylesheet.css`](shell/ui/stylesheet.css)

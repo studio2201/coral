@@ -6,21 +6,21 @@ export const MAX_FOLDERS = 64;
 export const CATEGORY_BUCKETS = Object.freeze([
     Object.freeze({
         key: 'games',
-        coral_id: 'coral-games',
+        grid_id: 'grid-games',
         label: 'Games',
         aliases: Object.freeze(['games', 'game']),
         categories: Object.freeze(['Game', 'ArcadeGame', 'ActionGame', 'RolePlaying', 'Simulation', 'StrategyGame']),
     }),
     Object.freeze({
         key: 'development',
-        coral_id: 'coral-development',
+        grid_id: 'grid-development',
         label: 'Development',
         aliases: Object.freeze(['development', 'developer', 'programming']),
         categories: Object.freeze(['Development', 'IDE', 'Building', 'Debugger', 'RevisionControl', 'WebDevelopment']),
     }),
     Object.freeze({
         key: 'media',
-        coral_id: 'coral-media',
+        grid_id: 'grid-media',
         label: 'Media & Graphics',
         aliases: Object.freeze(['media & graphics', 'graphics & media', 'graphics', 'media', 'sound & video']),
         categories: Object.freeze([
@@ -30,7 +30,7 @@ export const CATEGORY_BUCKETS = Object.freeze([
     }),
     Object.freeze({
         key: 'internet',
-        coral_id: 'coral-internet',
+        grid_id: 'grid-internet',
         label: 'Internet & Social',
         aliases: Object.freeze(['internet & social', 'internet', 'network', 'web']),
         categories: Object.freeze([
@@ -40,7 +40,7 @@ export const CATEGORY_BUCKETS = Object.freeze([
     }),
     Object.freeze({
         key: 'office',
-        coral_id: 'coral-office',
+        grid_id: 'grid-office',
         label: 'Office',
         aliases: Object.freeze(['office', 'productivity']),
         categories: Object.freeze([
@@ -50,14 +50,14 @@ export const CATEGORY_BUCKETS = Object.freeze([
     }),
     Object.freeze({
         key: 'science',
-        coral_id: 'coral-science',
+        grid_id: 'grid-science',
         label: 'Science & Docs',
         aliases: Object.freeze(['science & docs', 'documentation', 'science', 'education']),
         categories: Object.freeze(['Science', 'Education', 'Documentation', 'Math', 'Astronomy', 'Chemistry']),
     }),
     Object.freeze({
         key: 'system',
-        coral_id: 'coral-system',
+        grid_id: 'grid-system',
         label: 'System',
         aliases: Object.freeze(['system', 'x-gnome-shell-system.directory', 'settings']),
         categories: Object.freeze([
@@ -66,7 +66,7 @@ export const CATEGORY_BUCKETS = Object.freeze([
     }),
     Object.freeze({
         key: 'utilities',
-        coral_id: 'coral-utilities',
+        grid_id: 'grid-utilities',
         label: 'Utilities',
         aliases: Object.freeze(['utilities', 'x-gnome-shell-utilities.directory']),
         categories: Object.freeze([
@@ -75,7 +75,7 @@ export const CATEGORY_BUCKETS = Object.freeze([
     }),
     Object.freeze({
         key: 'accessories',
-        coral_id: 'coral-accessories',
+        grid_id: 'grid-accessories',
         label: 'Accessories',
         aliases: Object.freeze(['accessories', 'utility']),
         categories: Object.freeze(['Utility', 'Accessibility', 'Clock', 'TextEditor']),

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// GNOME Shell extension entrypoint (CoralExtension extends Extension) managing enable/disable.
+// GNOME Shell extension entrypoint (GridExtension extends Extension) managing enable/disable.
 
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { GridManager } from './grid/grid_manager.js';
 
-export default class CoralExtension extends Extension {
+export default class GridExtension extends Extension {
     constructor(metadata) {
         super(metadata);
         this.manager = null;

@@ -138,24 +138,24 @@ function verify_boundaries_and_invariants() {
         'core/grid/auto_grouper.js', 'core/grid/grid_reconciler.js',
         'shell/grid/folder_store.js', 'shell/grid/folder_sorter.js',
         'shell/grid/grid_redisplay.js', 'shell/grid/app_menu_patch.js', 'metadata.json',
-        'shell/schemas/org.gnome.shell.extensions.coral.gschema.xml',
+        'shell/schemas/org.gnome.shell.extensions.grid.gschema.xml',
         'shell/ui/settings/folder_page.js', 'shell/ui/settings/about_page.js',
         'shell/ui/settings/grid_page.js',
     ];
     const combined = check_files.map((rel) => read_text(GLib.build_filenamev([REPO_ROOT, rel]))).join('\n');
     const reqs = [
-        'export default class CoralExtension extends Extension', 'this.manager.destroy()',
+        'export default class GridExtension extends Extension', 'this.manager.destroy()',
         'fillPreferencesWindow(window)', 'Adw.PreferencesPage', 'close-request',
-        'Star Coral on GitHub', 'Tuition, Not Coffee — Help send my daughter to college',
+        'Star Grid on GitHub', 'Tuition, Not Coffee — Help send my daughter to college',
         'https://ubermetroid.github.io/tuition-not-coffee',
         'Derived from Alphabetical App Grid by Stuart Hayhurst',
-        '[coral] reorder-grid', 'this._injection_manager.clear()', 'dissolve_coral_folders',
-        '"51"', '"settings-schema": "org.gnome.shell.extensions.coral"',
+        '[grid] reorder-grid', 'this._injection_manager.clear()', 'dissolve_grid_folders',
+        '"51"', '"settings-schema": "org.gnome.shell.extensions.grid"',
         'name="auto-group-overflow"', 'name="folder-order-position"', 'name="show-uninstall-in-menu"', '1.11.3',
-        '"name": "Studio 2201: Coral (App Grid)"', 'Sync Color Across Suite', 'sync_color_across_suite',
+        '"name": "Studio 2201: Grid (App Grid)"', 'Sync Color Across Suite', 'sync_color_across_suite',
         'this.unload_theme()', 'load_stylesheet(file)', 'Support &amp; Community', 'org.freedesktop.Flatpak.SystemHelper',
         'build_folder_styling_page', 'build_about_page', 'build_grid_and_autogroups_page',
-        'AppDisplay.FolderView.prototype', '_onDragBegin', '_coral_redisplaying', 'dedupe_loaded_apps', 'RunTriggers',
+        'AppDisplay.FolderView.prototype', '_onDragBegin', '_grid_redisplaying', 'dedupe_loaded_apps', 'RunTriggers',
     ];
     for (const req of reqs) assert(combined.includes(req), `Missing invariant: ${req}`);
     assert(!combined.includes('Rust installer') && !combined.includes('cargo install'), 'No Rust CLI reference');

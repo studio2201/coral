@@ -65,7 +65,7 @@ export function read_existing_folders(folder_settings, child_factory = null) {
                 categories: read_folder_cats(child),
             });
         } catch (err) {
-            console.warn(`[coral] Failed to read relocatable folder '${id}':`, err);
+            console.warn(`[grid] Failed to read relocatable folder '${id}':`, err);
         }
     }
     return result;
@@ -121,7 +121,7 @@ export function reset_folder_keys(child) {
         for (const key of child.settings_schema.list_keys()) child.reset(key);
         child.apply();
     } catch (err) {
-        console.warn('[coral] Failed to reset folder keys:', err);
+        console.warn('[grid] Failed to reset folder keys:', err);
     }
 }
 
