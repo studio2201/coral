@@ -6,7 +6,7 @@ const is_safe_part = (s) => Boolean(s) && !s.startsWith('-') && !s.startsWith('.
     && !s.includes('..') && REF_PART_RE.test(s);
 
 /** Return true when a desktop file lives directly under the user applications dir (excluding Flatpak exports). */
-export function is_user_local_desktop(desktop_filename, user_apps_dir) {
+function is_user_local_desktop(desktop_filename, user_apps_dir) {
     if (typeof desktop_filename !== 'string' || typeof user_apps_dir !== 'string') return false;
     const clean_dir = user_apps_dir.replace(/\/+$/, '');
     if (!clean_dir || !desktop_filename) return false;
