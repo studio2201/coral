@@ -155,7 +155,7 @@ export class AppMenuPatch {
         this._active_dialogs.add(dialog);
         dialog.connect('destroy', () => this._active_dialogs.delete(dialog));
         dialog.addButton({ label: 'Cancel', action: () => dialog.close(), key: Clutter.KEY_Escape });
-        const btn = dialog.addButton({ label: confirm_label, action: () => [dialog.close(), on_confirm()] });
+        const btn = dialog.addButton({ label: confirm_label, action: () => { dialog.close(); on_confirm(); } });
         btn.add_style_class_name('destructive-action');
         if (!dialog.open()) dialog.destroy();
     }

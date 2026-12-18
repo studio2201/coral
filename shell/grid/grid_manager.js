@@ -13,7 +13,7 @@ import { handle_app_grid_open } from '../../core/grid/grid_reconciler.js';
 import { ExtensionSettings } from '../../core/ui/settings/gsettings.js';
 import { AppMenuPatch } from './app_menu_patch.js';
 import { apply_auto_grouping_if_needed, sort_all_folders } from './folder_sorter.js';
-import { create_folder_cache } from './folder_store.js';
+import { arrays_equal, create_folder_cache } from './folder_store.js';
 import { sync_folder_icon_tints, sync_grid_density } from './grid_density.js';
 import {
     patch_app_display, populate_mtime_cache, prune_pending_removed,
@@ -34,7 +34,7 @@ export class GridManager {
         this._folder_settings = this._app_display._folderSettings;
         this._folder_cache = create_folder_cache();
         this._mtime_cache = new Map();
-        this._mtime_dirty = true;
+        this._mtime_dirty = true; this._last_self_children = null;
         this._currently_updating = false;
         this._dirty = true;
         this._reloading_theme = false;
@@ -70,8 +70,10 @@ export class GridManager {
         }
         if (mode === 'recently-installed') {
             if (this._mtime_dirty) {
-                populate_mtime_cache(this._app_system, this._mtime_cache, installed);
                 this._mtime_dirty = false;
+                // Stat .desktop files async; re-sort once the cache has filled.
+                populate_mtime_cache(this._app_system, this._mtime_cache, installed,
+                    () => { if (this.settings) this._mark_dirty(); });
             }
             return { mode, mtime_map: this._mtime_cache };
         }
@@ -101,15 +103,16 @@ export class GridManager {
         this._current_style = null;
     }
     _mark_dirty() {
-        this._dirty = true;
-        this.reorder_grid();
+        this._dirty = true; this.reorder_grid();
     }
     _connect_listeners() {
         this._shell_settings.connectObject('changed::favorite-apps', () => this._mark_dirty(), this);
         Main.overview.connectObject('item-drag-end', () => this._mark_dirty(), this);
         this._folder_settings.connectObject('changed::folder-children', () => {
-            this._folder_cache.prune(this._folder_settings.get_strv('folder-children'));
-            if (!this._currently_updating) this._mark_dirty();
+            const cur = this._folder_settings.get_strv('folder-children');
+            this._folder_cache.prune(cur);
+            // Signals arrive async after _currently_updating resets; skip our own last write.
+            if (!this._last_self_children || !arrays_equal(cur, this._last_self_children)) this._mark_dirty();
         }, this);
         this._app_system.connectObject('installed-changed', () => {
             this._mtime_dirty = true;
@@ -200,15 +203,13 @@ export class GridManager {
             console.error(err);
         } finally {
             if (this._app_display) this._app_display._grid_suppress_redisplay = false;
+            if (this._folder_settings) this._last_self_children = this._folder_settings.get_strv('folder-children');
             this._currently_updating = false;
         }
     }
     reorder_grid() {
         if (!this._app_display || this._currently_updating) return;
-        if (this._reorder_timeout_id !== 0) {
-            GLib.Source.remove(this._reorder_timeout_id);
-            this._reorder_timeout_id = 0;
-        }
+        if (this._reorder_timeout_id !== 0) { GLib.Source.remove(this._reorder_timeout_id); this._reorder_timeout_id = 0; }
         this._reorder_timeout_id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
             this._reorder_timeout_id = 0;
             this._run_reorder_pass();
@@ -247,8 +248,9 @@ export class GridManager {
         this._mtime_cache.clear();
         this._folder_cache.clear();
         this.settings.destroy();
-        for (const k of ['_pending_removed', '_mtime_cache', '_folder_cache', '_injection_manager', '_app_usage',
-            '_app_system', '_controls', '_app_display', '_shell_settings', '_folder_settings', 'settings',
-            'ext_settings', 'extension']) this[k] = null;
+        const null_fields = ['_pending_removed', '_mtime_cache', '_folder_cache', '_last_self_children', '_injection_manager',
+            '_app_usage', '_app_system', '_controls', '_app_display', '_shell_settings', '_folder_settings', 'settings',
+            'ext_settings', 'extension'];
+        for (const k of null_fields) this[k] = null;
     }
 }

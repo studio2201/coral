@@ -11,6 +11,18 @@ import {
     open_folder_settings, read_existing_folders, read_folder_cats, refresh_folder_state, reset_folder_keys,
 } from './folder_store.js';
 
+// Re-read folder-children immediately before writing and apply only our delta, so a
+// concurrent writer (GNOME Shell's own folder DnD, another extension, dconf) is merged
+// instead of silently clobbered.
+function write_children_merged(folder_settings, apply_delta) {
+    if (!folder_settings.is_writable('folder-children')) return false;
+    const now = folder_settings.get_strv('folder-children');
+    const next = apply_delta(now);
+    if (arrays_equal(now, next)) return false;
+    folder_settings.set_strv('folder-children', next);
+    return true;
+}
+
 function write_folder_assignment(child, assignment, app_system, is_new_child, excl_set = null) {
     child.delay();
     let child_dirty = false;
@@ -102,15 +114,14 @@ export function apply_auto_grouping_if_needed(
     const plan = plan_overflow_grouping(loose_apps, folders, page_capacity, mode, excluded_ids);
     if (!plan.triggered || plan.assignments.length === 0) return changed;
     const excl_set = new Set(excluded_ids);
-    const current_children = folder_settings.get_strv('folder-children');
-    const next_children = current_children.slice();
+    const added_ids = [];
     const merges = grid_settings ? grid_settings.managed_folder_merges() : {};
     let merges_dirty = false;
     for (let i = 0; i < plan.assignments.length; i += 1) {
         const assignment = plan.assignments[i];
         const child = open_folder_settings(assignment.folder_id, child_factory);
-        const is_new_child = !next_children.includes(assignment.folder_id);
-        if (is_new_child) next_children.push(assignment.folder_id);
+        const is_new_child = !folder_settings.get_strv('folder-children').includes(assignment.folder_id);
+        if (is_new_child) added_ids.push(assignment.folder_id);
         const res = write_folder_assignment(child, assignment, app_system, is_new_child, excl_set);
         if (res.dirty) changed = true;
         if (res.added.length > 0 && !assignment.folder_id.startsWith('grid-') && grid_settings) {
@@ -125,10 +136,10 @@ export function apply_auto_grouping_if_needed(
         }
     }
     if (merges_dirty) grid_settings.set_managed_folder_merges(merges);
-    if (!arrays_equal(current_children, next_children) && folder_settings.is_writable('folder-children')) {
-        folder_settings.set_strv('folder-children', next_children);
-        changed = true;
-    }
+    if (added_ids.length > 0 && write_children_merged(folder_settings, (arr) => {
+        const missing = added_ids.filter((id) => !arr.includes(id));
+        return missing.length > 0 ? [...arr, ...missing] : arr;
+    })) changed = true;
     return changed;
 }
 
@@ -138,7 +149,7 @@ export function sort_all_folders(folder_settings, app_system, reverse = false, c
     const folder_ids = raw_children.slice(0, MAX_FOLDERS);
     let installed_apps = installed;
     const lookup_name = (id) => (app_system?.lookup_app(id)?.get_name() || id);
-    const kept_children = [];
+    const removed_ids = [];
     let changed = false;
     for (let i = 0; i < folder_ids.length; i += 1) {
         const id = folder_ids[i];
@@ -150,7 +161,6 @@ export function sort_all_folders(folder_settings, app_system, reverse = false, c
             current = child.get_strv('apps');
         } catch (err) {
             console.warn(`[grid] Failed to read folder '${id}' during sort:`, err);
-            kept_children.push(id);
             continue;
         }
         const base = (app_system && is_grid)
@@ -160,21 +170,20 @@ export function sort_all_folders(folder_settings, app_system, reverse = false, c
             if (!installed_apps) installed_apps = app_system.get_installed();
             if (!has_active_category_app(installed_apps, read_folder_cats(child), child.get_strv('excluded-apps'))) {
                 reset_folder_keys(child);
+                removed_ids.push(id);
                 changed = true;
                 continue;
             }
         }
-        kept_children.push(id);
         const sorted = sort_desktop_ids_by_name(base, lookup_name, reverse);
         if (sorted.length === base.length && !arrays_equal(current, sorted) && child.is_writable('apps')) {
             child.set_value('apps', new GLib.Variant('as', sorted));
             changed = true;
         }
     }
-    for (let i = MAX_FOLDERS; i < raw_children.length; i += 1) kept_children.push(raw_children[i]);
-    if (!arrays_equal(raw_children, kept_children) && folder_settings.is_writable('folder-children')) {
-        folder_settings.set_strv('folder-children', kept_children);
-        changed = true;
+    if (removed_ids.length > 0) {
+        const drop = new Set(removed_ids);
+        if (write_children_merged(folder_settings, (arr) => arr.filter((id) => !drop.has(id)))) changed = true;
     }
     return changed;
 }
@@ -182,7 +191,6 @@ export function sort_all_folders(folder_settings, app_system, reverse = false, c
 export function dissolve_grid_folders(folder_settings = null, child_factory = null, grid_settings = null) {
     const settings = folder_settings || new Gio.Settings({ schema_id: APP_FOLDERS_SCHEMA });
     const current = settings.get_strv('folder-children');
-    const kept = [];
     let dissolved = 0;
     for (let i = 0; i < current.length; i += 1) {
         const id = current[i];
@@ -193,11 +201,12 @@ export function dissolve_grid_folders(folder_settings = null, child_factory = nu
                 console.warn(`[grid] Failed to reset dissolved folder '${id}':`, err);
             }
             dissolved += 1;
-        } else {
-            kept.push(id);
         }
     }
-    if (dissolved > 0 && settings.is_writable('folder-children')) settings.set_strv('folder-children', kept);
+    if (dissolved > 0) {
+        write_children_merged(settings,
+            (arr) => arr.filter((id) => !(typeof id === 'string' && id.startsWith('grid-'))));
+    }
     if (grid_settings) {
         for (const [fid, merged_ids] of Object.entries(grid_settings.managed_folder_merges())) {
             if (!fid || fid.startsWith('grid-') || !Array.isArray(merged_ids) || merged_ids.length === 0) continue;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // AppDisplay method overrides, InjectionManager patcher, and folder dialog style sync.
 
+import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import GioUnix from 'gi://GioUnix';
 import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
@@ -59,7 +60,9 @@ function filter_pending_removed(view, items, pending_removed) {
     if (!pending_removed?.size || !Array.isArray(items)) return items;
     return items.filter((ic) => {
         if (!pending_removed.has(ic?.id)) return true;
-        if (!view?._items?.has?.(ic.id)) ic.destroy?.();
+        // Only destroy the icon if the id is absent from the fresh items list; the stale
+        // view map may still reference a re-created icon for the same id.
+        if (!items.some((other) => other?.id === ic.id)) ic.destroy?.();
         return false;
     });
 }
@@ -158,24 +161,40 @@ export function reset_grid_after_uninstall(app_display, settings, pending_remove
     return still_here;
 }
 
-export function populate_mtime_cache(app_system, mtime_cache, installed = null) {
+export function populate_mtime_cache(app_system, mtime_cache, installed = null, on_done = null) {
+    // Stat .desktop files asynchronously so the Shell main thread is never blocked by
+    // hundreds of synchronous query_info calls. on_done fires once all stats have settled.
     mtime_cache.clear();
     const apps = installed ?? app_system.get_installed();
+    const targets = [];
     for (let i = 0; i < apps.length; i += 1) {
         const info = apps[i];
-        let id = '';
         try {
-            id = typeof info?.get_id === 'function' ? info.get_id() : '';
+            const id = typeof info?.get_id === 'function' ? info.get_id() : '';
             const path = typeof info?.get_filename === 'function' ? info.get_filename() : '';
-            if (!id || !path) continue;
-            const f_info = Gio.File.new_for_path(path).query_info(
-                'time::modified', Gio.FileQueryInfoFlags.NONE, null,
-            );
-            const dt = f_info.get_modification_date_time();
-            if (dt) mtime_cache.set(id, dt.to_unix());
-        } catch (_e) {
-            if (id) mtime_cache.set(id, 0);
-        }
+            if (id && path) targets.push({ id, file: Gio.File.new_for_path(path) });
+        } catch (_e) { /* skip unreadable entries */ }
+    }
+    if (targets.length === 0) {
+        on_done?.();
+        return;
+    }
+    let pending = targets.length;
+    const done = () => {
+        pending -= 1;
+        if (pending === 0) on_done?.();
+    };
+    for (const { id, file } of targets) {
+        file.query_info_async('time::modified', Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_DEFAULT, null,
+            (_f, res) => {
+                try {
+                    const dt = file.query_info_finish(res).get_modification_date_time();
+                    if (dt) mtime_cache.set(id, dt.to_unix());
+                } catch (_e) {
+                    mtime_cache.set(id, 0);
+                }
+                done();
+            });
     }
 }
 
